@@ -64,7 +64,7 @@ export function DesktopSidebar() {
         {canManageUsers ? (
           <div>
             <p>Verwaltung</p>
-            <DesktopNavigationLink icon={ShieldCheck} label="Administration" to="/settings/users" />
+            <DesktopNavigationLink icon={ShieldCheck} label="Konten und Passwörter" to="/settings/users" />
           </div>
         ) : null}
       </nav>
@@ -73,7 +73,7 @@ export function DesktopSidebar() {
         <DesktopNavigationLink icon={Settings} label="Einstellungen" to="/settings" />
         <div className="desktop-sidebar__user">
           <span aria-hidden="true">{user?.display_name?.slice(0, 1).toUpperCase()}</span>
-          <div><strong>{user?.display_name}</strong><small>{user?.role === "admin" ? "Administrator" : "Mitglied"}</small></div>
+          <div><strong>{user?.display_name}</strong><small>{user?.role === "admin" ? "Administrator" : "Standardkonto"}</small></div>
         </div>
       </div>
     </aside>

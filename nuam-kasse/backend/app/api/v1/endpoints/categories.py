@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.auth import require_cashbook_admin, require_cashbook_member
+from app.api.dependencies.auth import require_cashbook_admin, require_cashbook_member, require_password_change_completed
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.category import Category
+from app.models.user import User
 from app.schemas.category import (
     CategoryCatalogResponse,
     CategoryCreate,
@@ -29,7 +30,7 @@ from app.services.category_image_service import (
     remove_category_image,
     replace_category_image,
 )
-from app.services.cashbook_service import CashbookAccess
+from app.services.cashbook_service import CashbookAccess, get_cashbook_access
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -191,9 +192,17 @@ async def upload_category_image_endpoint(
 def read_category_image_endpoint(
     category_id: int,
     db: Session = Depends(get_db),
-    access: CashbookAccess = Depends(require_cashbook_member),
+    user: User = Depends(require_password_change_completed),
+    cashbook_id: int | None = Header(default=None, alias="X-Cashbook-ID"),
     settings: Settings = Depends(get_settings),
 ) -> FileResponse:
+    # Native image requests cannot send the app's cashbook header.
+    category = db.get(Category, category_id)
+    if category is None or (cashbook_id is not None and category.cashbook_id != cashbook_id):
+        raise HTTPException(status_code=404, detail="Kategorie nicht gefunden.")
+    access = get_cashbook_access(db, user, category.cashbook_id)
+    if access is None:
+        raise HTTPException(status_code=404, detail="Kategorie nicht gefunden.")
     category = _get_category(db, category_id, access)
     path = get_category_preview_path(category, settings)
     if path is None:
@@ -205,7 +214,7 @@ def read_category_image_endpoint(
         path,
         media_type="image/webp",
         headers={
-            "Cache-Control": "private, max-age=86400",
+            "Cache-Control": "private, no-cache",
             "X-Content-Type-Options": "nosniff",
         },
     )

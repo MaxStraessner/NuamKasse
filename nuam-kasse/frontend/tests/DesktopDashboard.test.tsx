@@ -163,9 +163,9 @@ describe("Desktop dashboard", () => {
     expect(screen.getByLabelText("Kennzahlen der aktiven Kasse")).toHaveTextContent("1,200.00");
     expect(screen.getByRole("img", { name: "Einnahmen und Ausgaben im Zeitverlauf" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Ausgaben nach Kategorien/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Kassenstände" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Buchungszeiträume" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Desktop-Hauptnavigation" })).toHaveTextContent("Buchen");
-    expect(screen.queryByRole("link", { name: "Administration" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Konten und Passwörter" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Kategorien" })).not.toBeInTheDocument();
   });
 
@@ -174,7 +174,7 @@ describe("Desktop dashboard", () => {
     mockDashboard(adminUser);
     render(<App />);
 
-    expect(await screen.findByRole("link", { name: "Administration" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Konten und Passwörter" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Kategorien" })).toBeInTheDocument();
   });
 

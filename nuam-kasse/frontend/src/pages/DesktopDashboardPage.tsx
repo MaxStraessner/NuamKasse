@@ -47,12 +47,12 @@ function PeriodOverview({ error, periods }: { error: string | null; periods: Cas
   return (
     <section className="desktop-panel desktop-periods" aria-labelledby="period-overview-title">
       <div className="desktop-panel__heading">
-        <div><span>Archiv</span><h2 id="period-overview-title">Kassenstände</h2></div>
+        <div><span>Archiv</span><h2 id="period-overview-title">Buchungszeiträume</h2></div>
         <Link to="/cashbooks">Kassen verwalten</Link>
       </div>
       {error ? <p className="desktop-panel__error" role="alert">{error}</p> : null}
       {!error && periods.length === 0 ? (
-        <div className="desktop-chart-empty"><p>Noch kein Kassenstand vorhanden.</p><span>Vorhandene Zeiträume werden hier übersichtlich zusammengefasst.</span></div>
+        <div className="desktop-chart-empty"><p>Noch kein Buchungszeitraum vorhanden.</p><span>Vorhandene Zeiträume werden hier übersichtlich zusammengefasst.</span></div>
       ) : null}
       {periods.length > 0 ? (
         <div className="desktop-periods__scroller">
@@ -178,7 +178,7 @@ export function DesktopDashboardPage() {
           <section className="desktop-metrics" aria-label="Kennzahlen der aktiven Kasse">
             <DashboardMetric detail="Aktive Kasse" icon={ArrowUpRight} label="Einnahmen" tone="income" value={formatThaiBaht(overview.summary.income_amount, currency)} />
             <DashboardMetric detail="Aktive Kasse" icon={ArrowDownRight} label="Ausgaben" tone="expense" value={formatThaiBaht(overview.summary.spent_amount, currency)} />
-            <DashboardMetric detail="Verfügbarer Kassenbestand" icon={Wallet} label="Aktueller Saldo" tone="balance" value={formatThaiBaht(overview.summary.remaining_amount, currency)} />
+            <DashboardMetric detail="Verfügbarer Kassenbestand" icon={Wallet} label="Kassenstand" tone="balance" value={formatThaiBaht(overview.summary.remaining_amount, currency)} />
             <DashboardMetric detail="Gültige Buchungen" icon={ReceiptText} label="Anzahl Buchungen" tone="bookings" value={String(overview.summary.active_expense_count)} />
           </section>
 

@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AuthProvider } from "./app/AuthContext";
 import { DisplayModeProvider } from "./app/DisplayModeContext";
 import { NetworkStatusProvider } from "./app/NetworkStatusContext";
-import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from "./app/routes";
+import { AdminRoute, BookHome, CashbookAdminRoute, ProtectedRoute, PublicOnlyRoute } from "./app/routes";
 import { PwaUpdatePrompt } from "./components/PwaUpdatePrompt";
 import { AppLayout } from "./layouts/AppLayout";
 import { CategoryAdminPage } from "./pages/CategoryAdminPage";
@@ -41,19 +41,19 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <ResponsiveHomePage />,
+            element: <BookHome><ResponsiveHomePage /></BookHome>,
           },
           {
             path: "book",
-            element: <HomePage />,
+            element: <BookHome><HomePage /></BookHome>,
           },
           {
             path: "bookings",
-            element: <OverviewPage />,
+            element: <BookHome><OverviewPage /></BookHome>,
           },
           {
             path: "reports",
-            element: <OverviewPage />,
+            element: <BookHome><OverviewPage /></BookHome>,
           },
           {
             path: "cashbooks",
@@ -61,7 +61,7 @@ const router = createBrowserRouter([
           },
           {
             path: "overview",
-            element: <OverviewPage />,
+            element: <BookHome><OverviewPage /></BookHome>,
           },
           {
             path: "settings",
@@ -73,14 +73,14 @@ const router = createBrowserRouter([
           },
           {
             element: <AdminRoute />,
+            children: [{ path: "settings/users", element: <UserAdminPage /> }],
+          },
+          {
+            element: <CashbookAdminRoute />,
             children: [
               {
                 path: "settings/categories",
                 element: <CategoryAdminPage />,
-              },
-              {
-                path: "settings/users",
-                element: <UserAdminPage />,
               },
               {
                 path: "settings/members",

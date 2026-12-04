@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ArchiveRestore, Check, Eye, LockKeyhole, Plus, WalletCards } from "lucide-react";
+import { ArchiveRestore, Check, Eye, LockKeyhole, Pencil, Plus, UsersRound, WalletCards } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../app/AuthContext";
@@ -11,6 +11,7 @@ import {
   closeCashbook,
   createCashbook,
   listCashbooks,
+  renameCashbook,
   reopenCashbook,
 } from "../services/cashbooksApi";
 import { formatThaiBaht, normalizeAmountInput } from "../services/money";
@@ -29,8 +30,11 @@ export function CashbooksPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<CashbookListItem | null>(null);
+  const [newName, setNewName] = useState("");
   const [name, setName] = useState("");
   const [openingAmount, setOpeningAmount] = useState("");
+  const [shareAfterCreate, setShareAfterCreate] = useState(false);
   const [description, setDescription] = useState("");
   const [templateCashbookId, setTemplateCashbookId] = useState<number | "">(user?.cashbook_id ?? "");
   const [closeTarget, setCloseTarget] = useState<CashbookListItem | null>(null);
@@ -72,8 +76,29 @@ export function CashbooksPage() {
   useEffect(() => { void loadCashbooks(); }, []);
 
   async function chooseCashbook(cashbookId: number, destination = "/") {
-    await selectCashbook(cashbookId);
-    navigate(destination);
+    try {
+      await selectCashbook(cashbookId);
+      navigate(destination);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kasse konnte nicht gewählt werden.");
+    }
+  }
+
+  async function handleRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!renameTarget || isSaving) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      const updated = await renameCashbook(renameTarget.id, newName.trim());
+      setCashbooks((books) => books.map((book) => book.id === updated.id ? { ...book, name: updated.name } : book));
+      setRenameTarget(null);
+      if (user?.cashbook_id === updated.id) await selectCashbook(updated.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Name konnte nicht gespeichert werden.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -92,8 +117,8 @@ export function CashbooksPage() {
         description: description.trim() || null,
         template_cashbook_id: templateCashbookId || null,
       });
-      await selectCashbook(cashbook.id);
-      navigate("/");
+      setIsOpen(false);
+      await chooseCashbook(cashbook.id, shareAfterCreate ? "/settings/members" : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kasse konnte nicht angelegt werden.");
     } finally {
@@ -157,17 +182,26 @@ export function CashbooksPage() {
           {kind === "archived" ? <span className="status-pill">Archiv</span> : null}
         </div>
         <div className="money-preview">
-          <span>{kind === "archived" ? "Letzter Bestand" : "Aktueller Bestand"}</span>
-          <strong>{formatThaiBaht(cashbook.current_balance, cashbook.currency)}</strong>
+          <span>{kind === "archived" ? "Letzter Bestand" : "Kassenstand"}</span>
+          <strong>{kind !== "archived" && !cashbook.active_period_id
+            ? "Laufender Zeitraum nicht freigegeben"
+            : formatThaiBaht(cashbook.current_balance, cashbook.currency)}</strong>
         </div>
+        <p className="sharing-line"><UsersRound aria-hidden="true" />
+          {cashbook.shared_with?.length ? `Geteilt mit ${cashbook.shared_with.join(", ")}` : "Nur du hast ein aktives Konto für diese Kasse."}
+        </p>
         <div className="cashbook-actions">
+          {isAdmin ? <>
+            <button className="secondary-action" onClick={() => void chooseCashbook(cashbook.id, "/settings/members")} type="button"><UsersRound aria-hidden="true" /> Kasse teilen</button>
+            <button className="secondary-action" onClick={() => { setError(null); setRenameTarget(cashbook); setNewName(cashbook.name); }} type="button"><Pencil aria-hidden="true" /> Umbenennen</button>
+          </> : null}
           {kind === "open" ? (
             <button className="primary-action" onClick={() => void chooseCashbook(cashbook.id)} type="button">Kasse verwenden</button>
           ) : null}
           {kind === "active" ? (
             <button className="secondary-action" onClick={() => void chooseCashbook(cashbook.id, "/settings/cash-periods")} type="button"><Eye aria-hidden="true" /> Details und Archiv</button>
           ) : null}
-          {kind === "archived" && !isAdmin ? (
+          {kind === "archived" ? (
             <button className="secondary-action" onClick={() => void chooseCashbook(cashbook.id, "/settings/cash-periods")} type="button"><Eye aria-hidden="true" /> Archiv ansehen</button>
           ) : null}
           {kind !== "archived" && isAdmin ? (
@@ -187,9 +221,9 @@ export function CashbooksPage() {
       <PageHeader backLabel="Zurück" backTo="/settings" eyebrow="Einstellungen" title="Kassenverwaltung" action={(
         <button className="page-action" onClick={() => setIsOpen(true)} type="button"><Plus aria-hidden="true" /><span>Neue Kasse</span></button>
       )} />
-      <p className="section-intro">Hier verwaltest du geöffnete und geschlossene Kassen an einem Ort.</p>
+      <p className="section-intro">Für gemeinsame Buchungen wählt ihr beide dieselbe Kasse. Mit „Kasse teilen“ gibst du sie für ein weiteres Konto frei. Für einen neuen Zeitraum könnt ihr dieselbe Kasse abschließen und wieder öffnen. Die Freigaben bleiben erhalten.</p>
       {message ? <p className="form-success" role="status">{message}</p> : null}
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error && !renameTarget && !isOpen && !closeTarget && !reopenTarget ? <p className="form-error" role="alert">{error}</p> : null}
       {isLoading ? <AppCard><div className="list-skeleton" aria-label="Kassen werden geladen" /></AppCard> : null}
 
       {!isLoading ? (
@@ -215,8 +249,20 @@ export function CashbooksPage() {
         </div>
       ) : null}
 
-      <AppDialog description="Die neue Kasse erhält eine eigene Kategorienstruktur. Reihenfolge, Unterkategorien und Bilder werden von der gewählten Kasse übernommen." isOpen={isOpen} onClose={() => setIsOpen(false)} preventClose={isSaving} title="Neue Kasse">
+      <AppDialog isOpen={Boolean(renameTarget)} onClose={() => setRenameTarget(null)} preventClose={isSaving}
+        title="Kasse umbenennen" description="Der neue Name gilt für alle. Buchungen, Zeiträume und Freigaben bleiben erhalten.">
+        <form className="stack-form" onSubmit={(event) => void handleRename(event)}>
+          <label className="form-field"><span>Name der Kasse</span>
+            <input required maxLength={120} value={newName} onChange={(event) => setNewName(event.target.value)} />
+          </label>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <button className="primary-action" disabled={!newName.trim() || isSaving} type="submit">Namen speichern</button>
+        </form>
+      </AppDialog>
+
+      <AppDialog description="Du startest eine getrennte Kasse. Nur Kategorien und Bilder werden übernommen. Andere Personen brauchen eine neue Freigabe über „Kasse teilen“." isOpen={isOpen} onClose={() => setIsOpen(false)} preventClose={isSaving} title="Neue Kasse">
         <form className="stack-form" onSubmit={(event) => void handleCreate(event)}>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
           <label className="form-field"><span>Name der Kasse</span><input maxLength={120} required value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="form-field"><span>Anfangsbestand</span><input inputMode="decimal" required value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} /></label>
           <label className="form-field"><span>Beschreibung optional</span><textarea maxLength={1000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
@@ -230,17 +276,21 @@ export function CashbooksPage() {
               <small>Struktur, Reihenfolge, Typen und Bilder werden einmalig übernommen.</small>
             </label>
           ) : null}
+          <label className="sharing-line">
+            <input type="checkbox" checked={shareAfterCreate} onChange={(event) => setShareAfterCreate(event.target.checked)} />
+            Danach eine Person zum Teilen auswählen
+          </label>
           <button className="primary-action" disabled={isSaving} type="submit">Kasse anlegen</button>
           <button className="secondary-action" disabled={isSaving} onClick={() => setIsOpen(false)} type="button">Abbrechen</button>
         </form>
       </AppDialog>
 
-      <AppDialog description="Alle Buchungen, Kategorien, Bilder, Mitglieder und Berechtigungen bleiben erhalten. Neue Buchungen sind danach nicht möglich, bis die Kasse wieder geöffnet wird." isOpen={Boolean(closeTarget)} onClose={() => setCloseTarget(null)} preventClose={isSaving} title="Kasse schließen">
-        {closeTarget ? <div className="stack-form"><strong>{closeTarget.name}</strong><label className="form-field"><span>Abschlussdatum</span><input max={new Date().toISOString().slice(0, 10)} onChange={(event) => setCloseEndDate(event.target.value)} required type="date" value={closeEndDate} /></label><button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse endgültig schließen</button><button className="secondary-action" disabled={isSaving} onClick={() => setCloseTarget(null)} type="button">Abbrechen</button></div> : null}
+      <AppDialog description="Alle Buchungen, Kategorien, Bilder und Freigaben bleiben erhalten. Neue Buchungen sind danach nicht möglich, bis die Kasse wieder geöffnet wird." isOpen={Boolean(closeTarget)} onClose={() => setCloseTarget(null)} preventClose={isSaving} title="Kasse schließen">
+        {closeTarget ? <div className="stack-form">{error ? <p className="form-error" role="alert">{error}</p> : null}<strong>{closeTarget.name}</strong><label className="form-field"><span>Abschlussdatum</span><input max={new Date().toISOString().slice(0, 10)} onChange={(event) => setCloseEndDate(event.target.value)} required type="date" value={closeEndDate} /></label><button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse jetzt schließen</button><button className="secondary-action" disabled={isSaving} onClick={() => setCloseTarget(null)} type="button">Abbrechen</button></div> : null}
       </AppDialog>
 
       <AppDialog description="Die vorhandene Kasse wird mit ihrem letzten Endbestand wieder geöffnet. Alte Buchungen, Kategorien, Bilder und Zugriffsrechte bleiben unverändert erhalten." isOpen={Boolean(reopenTarget)} onClose={() => setReopenTarget(null)} preventClose={isSaving} title="Kasse wieder öffnen">
-        {reopenTarget ? <div className="stack-form"><strong>{reopenTarget.name}</strong><label className="form-field"><span>Öffnungsdatum</span><input onChange={(event) => setReopenStartDate(event.target.value)} required type="date" value={reopenStartDate} /></label><button className="primary-action" disabled={isSaving || !reopenStartDate} onClick={() => void handleReopen()} type="button">Kasse wieder öffnen</button><button className="secondary-action" disabled={isSaving} onClick={() => setReopenTarget(null)} type="button">Abbrechen</button></div> : null}
+        {reopenTarget ? <div className="stack-form">{error ? <p className="form-error" role="alert">{error}</p> : null}<strong>{reopenTarget.name}</strong><label className="form-field"><span>Öffnungsdatum</span><input onChange={(event) => setReopenStartDate(event.target.value)} required type="date" value={reopenStartDate} /></label><button className="primary-action" disabled={isSaving || !reopenStartDate} onClick={() => void handleReopen()} type="button">Kasse wieder öffnen</button><button className="secondary-action" disabled={isSaving} onClick={() => setReopenTarget(null)} type="button">Abbrechen</button></div> : null}
       </AppDialog>
     </PageContainer>
   );

@@ -8,7 +8,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
-import { ApiError, setActiveCashbookId } from "../services/apiClient";
+import { ApiError, rememberedCashbook, setActiveCashbook } from "../services/apiClient";
 import {
   changePassword as changePasswordRequest,
   fetchCurrentUser,
@@ -37,6 +37,14 @@ function isAuthError(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }
 
+async function restoreCashbook(account: User): Promise<User> {
+  const id = rememberedCashbook(account.id);
+  const preferred = id && id !== account.cashbook_id ? await fetchCurrentUser(id) : null;
+  const current = preferred?.id === account.id && preferred.cashbook_id === id ? preferred : account;
+  setActiveCashbook(current.id, current.cashbook_id ?? null);
+  return current;
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,7 +53,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const refreshUser = useCallback(async () => {
     setIsLoading(true);
     try {
-      const currentUser = await fetchCurrentUser();
+      const currentUser = await restoreCashbook(await fetchCurrentUser());
       setUser(currentUser);
       setError(null);
       return currentUser;
@@ -61,11 +69,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    void refreshUser();
+    // Recheck the cookie before redirecting. A late response may belong to a previous login.
+    const recheck = () => { void refreshUser(); };
+    window.addEventListener("nuam-session-expired", recheck);
+    recheck();
+    return () => window.removeEventListener("nuam-session-expired", recheck);
   }, [refreshUser]);
 
   const login = useCallback(async (input: LoginInput) => {
-    const loggedInUser = await loginRequest(input);
+    const loggedInUser = await restoreCashbook(await loginRequest(input));
     setUser(loggedInUser);
     setError(null);
     return loggedInUser;
@@ -88,9 +100,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const selectCashbook = useCallback(async (cashbookId: number) => {
-    setActiveCashbookId(cashbookId);
-    return refreshUser();
-  }, [refreshUser]);
+    const selected = await fetchCurrentUser(cashbookId);
+    if (selected.id !== user?.id || selected.cashbook_id !== cashbookId) {
+      throw new Error("Diese Kasse ist nicht mehr verfügbar. Bitte lade die Seite neu.");
+    }
+    setActiveCashbook(selected.id, cashbookId);
+    setUser(selected);
+    return selected;
+  }, [user]);
 
   const value = useMemo(
     () => ({

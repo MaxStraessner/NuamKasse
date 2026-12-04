@@ -28,6 +28,9 @@ class AuthServiceError(ValueError):
 
 def authenticate_user(db: Session, username: str, password: str) -> User:
     user = get_user_by_normalized_username(db, username)
+    # Older screens displayed @ before every login. Preserve literal @ accounts.
+    if user is None and username.strip().startswith("@"):
+        user = get_user_by_normalized_username(db, username.strip()[1:])
     if user is None or not verify_password(password, user.password_hash):
         raise AuthServiceError(INVALID_LOGIN_MESSAGE)
     if not user.is_active:

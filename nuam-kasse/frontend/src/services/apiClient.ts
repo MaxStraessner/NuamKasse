@@ -12,26 +12,30 @@ export class ApiError extends Error {
   }
 }
 
-const activeCashbookStorageKey = "nuam-kasse-active-cashbook";
+// Pin requests to the book displayed in this tab, even if another tab switches.
+let activeCashbookId: number | null = null;
 
-export function getActiveCashbookId(): number | null {
-  const value = window.localStorage.getItem(activeCashbookStorageKey);
+export function rememberedCashbook(userId: number): number | null {
+  const value = window.localStorage.getItem(`nuam-kasse-active-cashbook:${userId}`);
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function setActiveCashbookId(cashbookId: number): void {
-  window.localStorage.setItem(activeCashbookStorageKey, String(cashbookId));
+export function setActiveCashbook(userId: number, id: number | null): void {
+  activeCashbookId = id;
+  const key = `nuam-kasse-active-cashbook:${userId}`;
+  if (id) window.localStorage.setItem(key, String(id));
+  else window.localStorage.removeItem(key);
 }
 
-function cashbookHeader(): Record<string, string> {
-  const cashbookId = getActiveCashbookId();
+function cashbookHeader(cashbookId = activeCashbookId): Record<string, string> {
   return cashbookId ? { "X-Cashbook-ID": String(cashbookId) } : {};
 }
 
 type ApiRequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  cashbookId?: number | null;
 };
 
 export async function apiRequest<TResponse>(
@@ -51,7 +55,7 @@ export async function apiRequest<TResponse>(
     credentials: "include",
     headers: {
       Accept: "application/json",
-      ...cashbookHeader(),
+      ...cashbookHeader(options.cashbookId),
       ...(body != null && !isFormData ? { "Content-Type": "application/json" } : {}),
     },
     body: requestBody,
@@ -70,6 +74,9 @@ export async function apiRequest<TResponse>(
       }
     } catch {
       // Keep the generic message when the backend returned no JSON body.
+    }
+    if (response.status === 401 && normalizedPath !== "/auth/login" && normalizedPath !== "/auth/me") {
+      window.dispatchEvent(new Event("nuam-session-expired"));
     }
     throw new ApiError(message, response.status);
   }
@@ -97,6 +104,9 @@ export async function apiDownload(path: string): Promise<Blob> {
       message = typeof data.detail === "string" ? data.detail : data.detail?.message || message;
     } catch {
       // Keep the generic message when the backend returned no JSON body.
+    }
+    if (response.status === 401 && normalizedPath !== "/auth/login" && normalizedPath !== "/auth/me") {
+      window.dispatchEvent(new Event("nuam-session-expired"));
     }
     throw new ApiError(message, response.status);
   }

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCircle2, Search, X } from "lucide-react";
+import { Check, CheckCircle2, CircleAlert, Search, Wallet, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../app/AuthContext";
@@ -8,10 +8,10 @@ import { useNetworkStatus } from "../app/NetworkStatusContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { BookingDatePicker } from "../components/BookingDatePicker";
+import { CategoryVisual } from "../components/CategoryVisual";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge, categoryTypeLabel } from "../components/CategoryTypeBadge";
 import { PageContainer } from "../components/PageContainer";
-import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../services/apiClient";
 import { getCurrentCashPeriod, getCurrentCashPeriodSummary } from "../services/cashPeriodsApi";
 import { getCategories } from "../services/categoriesApi";
@@ -51,9 +51,15 @@ export function HomePage() {
   const [bookingDate, setBookingDate] = useState(toLocalDateInput);
   const [subcategorySearch, setSubcategorySearch] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<{ category: Category; amount: string; text: string } | null>(null);
   const [isSavingExpense, setIsSavingExpense] = useState(false);
   const hadServerOutage = useRef(false);
+
+  useEffect(() => {
+    if (!successMessage) return;
+    const timeout = window.setTimeout(() => setSuccessMessage(null), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [successMessage]);
 
   const remainingMinorUnits = decimalStringToMinorUnits(cashSummary?.remaining_amount ?? "") ?? 0;
   const enteredMinorUnits = decimalStringToMinorUnits(expenseAmount);
@@ -93,9 +99,11 @@ export function HomePage() {
       if (isNoActiveCashPeriod(err)) {
         setHasNoActiveCashPeriod(true);
         setCashPeriodError(null);
-      } else if (!silent) {
+      } else {
         setHasNoActiveCashPeriod(false);
-        setCashPeriodError("Aktive Kasse konnte nicht geladen werden.");
+        setCashPeriodError(err instanceof ApiError && err.status === 403
+          ? "Kein Zugriff auf diese Kasse oder den laufenden Zeitraum. Bitte prüfe die Freigabe."
+          : "Aktive Kasse konnte nicht geladen werden.");
       }
     } finally {
       if (!silent) {
@@ -219,7 +227,7 @@ export function HomePage() {
 
   async function handleCreateExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedCategory) {
+    if (!selectedCategory || isSavingExpense) {
       return;
     }
     if (!canUseServer) {
@@ -245,7 +253,12 @@ export function HomePage() {
         booking_date: bookingDate,
       });
       setCashSummary(response.summary);
-      setSuccessMessage(`${categoryTypeLabel(response.expense.transaction_type)} über ${formatThaiBaht(response.expense.amount, response.expense.currency)} für ${getCategoryPath(categories, selectedCategory)} gespeichert.`);
+      const amount = formatThaiBaht(response.expense.amount, response.expense.currency);
+      setSuccessMessage({
+        category: selectedCategory,
+        amount: `${isIncomeBooking ? "+" : "−"} ${amount}`,
+        text: `${categoryTypeLabel(response.expense.transaction_type)} über ${amount} für ${getCategoryPath(categories, selectedCategory)} gespeichert.`,
+      });
       setSelectedCategory(null);
       setSelectedRootCategory(null);
       setExpenseAmount("");
@@ -300,6 +313,16 @@ export function HomePage() {
             onChange={(event) => setExpenseAmount(event.target.value.replace(/[^\d,.]/g, ""))}
             value={expenseAmount}
           />
+          {enteredMinorUnits !== null && enteredMinorUnits > 0 ? (
+            <div className="amount-result" role="group" aria-label="Voraussichtlich verbleibend" aria-live="polite">
+              <b data-income={isIncomeBooking}>{isIncomeBooking ? "+" : "−"} {formatThaiBaht(minorUnitsToDecimalString(enteredMinorUnits))}</b>
+              <span aria-hidden="true">→</span>
+              {!isIncomeBooking && enteredMinorUnits > remainingMinorUnits
+                ? <strong className="amount-short"><CircleAlert aria-hidden="true" /> Zu wenig Geld</strong>
+                : <strong><Wallet aria-hidden="true" /> {formatThaiBaht(minorUnitsToDecimalString(remainingMinorUnits + (isIncomeBooking ? enteredMinorUnits : -enteredMinorUnits)))}</strong>}
+            </div>
+          ) : null}
+          {dialogError ? <p className="form-error" role="alert"><CircleAlert aria-hidden="true" /> {dialogError}</p> : null}
           <div className="booking-actions">
             <button
               aria-label="Bestätigen"
@@ -339,32 +362,18 @@ export function HomePage() {
             value={expenseNote}
           />
         </label>
-        <div className="expense-preview">
-          <div>
-            <span>Verbleibend vorher</span>
-            <strong>{formatThaiBaht(cashSummary?.remaining_amount ?? "0.00", cashSummary?.currency ?? "THB")}</strong>
-          </div>
-          <div>
-            <span>Neue {isIncomeBooking ? "Einnahme" : "Ausgabe"}</span>
-            <strong>{expenseAmount.trim() ? (enteredMinorUnits !== null ? formatThaiBaht(minorUnitsToDecimalString(enteredMinorUnits)) : "Bitte prüfen") : "—"}</strong>
-          </div>
-          <div>
-            <span>Voraussichtlich verbleibend</span>
-            <strong>
-              {expenseAmount.trim() && enteredMinorUnits !== null
-                ? formatThaiBaht(minorUnitsToDecimalString(
-                  isIncomeBooking
-                    ? remainingMinorUnits + enteredMinorUnits
-                    : Math.max(remainingMinorUnits - enteredMinorUnits, 0),
-                ))
-                : "—"}
-            </strong>
-          </div>
-        </div>
-        {dialogError ? <p className="form-error" role="alert">{dialogError}</p> : null}
       </form>
     );
   }
+
+  const receipt = successMessage ? (
+    <div className="success-toast booking-receipt" role="status">
+      <CheckCircle2 aria-hidden="true" />
+      <CategoryVisual name={successMessage.category.name} icon={successMessage.category.icon_key} imageUrl={successMessage.category.image_url} />
+      <strong aria-hidden="true">{successMessage.amount}</strong>
+      <span className="sr-only">{successMessage.text}</span>
+    </div>
+  ) : null;
 
   if (resolvedMode === "desktop") {
     return (
@@ -384,7 +393,7 @@ export function HomePage() {
           ) : null}
         </header>
 
-        {successMessage ? <div className="success-toast" role="status"><CheckCircle2 aria-hidden="true" /><span>{successMessage}</span></div> : null}
+        {receipt}
         {cashPeriodError ? (
           <div className="form-error" role="alert">
             <p>{cashPeriodError}</p>
@@ -475,13 +484,9 @@ export function HomePage() {
 
   return (
     <PageContainer>
-      <PageHeader eyebrow="Gemeinsame Kasse" title="Nuam Kasse" />
+      <h1 className="sr-only">{user?.cashbook_name || "Nuam Kasse"}</h1>
 
       <AppCard ariaLabel="Kassenübersicht">
-        <div className="card-heading">
-          <span>Aktuelle Kasse</span>
-          <small>{cashPeriod?.name || "Aktive Kasse"}</small>
-        </div>
         {isLoadingCashPeriod ? (
           <div className="cash-skeleton" aria-label="Aktive Kasse wird geladen" />
         ) : null}
@@ -495,34 +500,29 @@ export function HomePage() {
         ) : null}
         {!isLoadingCashPeriod && hasNoActiveCashPeriod ? (
           <div className="cash-empty">
-            <p>Zurzeit ist kein Betrag hinterlegt.</p>
-            {user?.cashbook_role === "admin" ? (
-              <Link className="primary-link" to="/cashbooks">
-                Kassenverwaltung öffnen
-              </Link>
-            ) : null}
+            <p>Für diese Kasse ist kein Buchungszeitraum geöffnet.</p>
+            <Link className="primary-link" to="/cashbooks">Kassenverwaltung öffnen</Link>
           </div>
         ) : null}
         {!isLoadingCashPeriod && !cashPeriodError && cashPeriod && cashSummary ? (
           <div className="cash-summary-hero">
-            <span>Restbetrag</span>
+            <span><Wallet aria-hidden="true" /> Kassenstand</span>
             <div>
               <strong>{formatThaiBaht(cashSummary.remaining_amount, cashSummary.currency)}</strong>
             </div>
             <small>
-              Startbetrag: {formatThaiBaht(cashSummary.opening_amount, cashSummary.currency)}
-              {cashSummary.income_amount !== "0.00" ? ` · Einnahmen: ${formatThaiBaht(cashSummary.income_amount, cashSummary.currency)}` : ""}
+              Zeitraum · {cashPeriod.name}
             </small>
           </div>
         ) : null}
       </AppCard>
 
-      {successMessage ? <div className="success-toast" role="status"><CheckCircle2 aria-hidden="true" /><span>{successMessage}</span></div> : null}
+      {receipt}
 
       <AppCard className="category-card" ariaLabel="Kategoriesymbole">
         <div className="card-heading">
           <span>Kategorien</span>
-          <small>{canStartBooking ? "Buchung erfassen" : "nicht buchbar"}</small>
+          <small className="money-key"><b>−</b> Ausgabe <b>+</b> Einnahme</small>
         </div>
         {isLoadingCategories ? (
           <div className="category-grid category-grid--selection" aria-label="Kategorien werden geladen">
@@ -587,6 +587,7 @@ export function HomePage() {
       </AppDialog>
 
       <AppDialog
+        className="booking-dialog"
         description={selectedCategory ? getCategoryPath(categories, selectedCategory) : undefined}
         isOpen={Boolean(selectedCategory)}
         onClose={closeExpenseDialog}

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
+import { Fuel, Gift } from "lucide-react";
+import { getCategoryIcon } from "../src/components/categoryIconMap";
 import { CategoryTile } from "../src/components/CategoryTile";
 
 const rootCategory = {
@@ -20,11 +22,16 @@ const subcategory = {
 };
 
 describe("CategoryTile custom images", () => {
-  test("shows only a color-independent category type dot in selection cards", () => {
+  test("distinguishes starter subcategories while retaining a different chosen icon", () => {
+    expect(getCategoryIcon("car", "Tanken")).toBe(Fuel);
+    expect(getCategoryIcon("gift", "Tanken")).toBe(Gift);
+    expect(getCategoryIcon("car", "Taxi")).not.toBe(getCategoryIcon("car", "Tanken"));
+  });
+  test("shows a plus sign for income independently of the photo and color", () => {
     render(<CategoryTile category={rootCategory} variant="selection" />);
 
     const badge = screen.getByLabelText("Kategorieart: Einnahme");
-    expect(badge).toHaveTextContent("");
+    expect(badge).toHaveTextContent("+");
     expect(badge).toHaveClass("category-type-badge--income");
     expect(badge).toHaveClass("category-type-badge--dot-only");
     expect(screen.queryByText("Einnahme")).not.toBeInTheDocument();
@@ -34,6 +41,7 @@ describe("CategoryTile custom images", () => {
     render(<CategoryTile category={subcategory} />);
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Kategorieart: Ausgabe")).toHaveTextContent("−");
     expect(screen.getByLabelText("Kategorie Apotheke")).toHaveAttribute("data-has-custom-image", "false");
   });
 

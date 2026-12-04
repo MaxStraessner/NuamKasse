@@ -146,7 +146,7 @@ def add_cashbook_member(
         )
     if get_membership_for_user(db, user.id, cashbook.id) is not None:
         raise CashbookServiceError(
-            "Dieser Benutzer gehört bereits einer Kasse an.",
+            "Dieses Konto hat bereits Zugriff auf diese Kasse.",
             code="membership_exists",
             status_code=409,
         )
@@ -169,7 +169,7 @@ def add_cashbook_member(
     except IntegrityError as exc:
         db.rollback()
         raise CashbookServiceError(
-            "Dieser Benutzer gehört bereits einer Kasse an.",
+            "Dieses Konto hat bereits Zugriff auf diese Kasse.",
             code="membership_exists",
             status_code=409,
         ) from exc
@@ -185,6 +185,19 @@ def list_cashbooks_for_user(db: Session, user: User) -> list[dict[str, object]]:
             .order_by(CashbookMembership.id.asc())
         )
     )
+    shared_with: dict[int, list[str]] = {}
+    for book_id, name in db.execute(
+        select(CashbookMembership.cashbook_id, User.display_name)
+        .join(User, User.id == CashbookMembership.user_id)
+        .where(
+            CashbookMembership.cashbook_id.in_([m.cashbook_id for m in memberships]),
+            User.id != user.id,
+            User.is_active.is_(True),
+        )
+        .order_by(User.display_name, User.id)
+    ):
+        shared_with.setdefault(book_id, []).append(name)
+
     result: list[dict[str, object]] = []
     for membership in memberships:
         cashbook = membership.cashbook
@@ -220,6 +233,7 @@ def list_cashbooks_for_user(db: Session, user: User) -> list[dict[str, object]]:
                 "description": cashbook.description,
                 "currency": cashbook.currency,
                 "role": membership.role,
+                "shared_with": shared_with.get(cashbook.id, []),
                 "current_balance": current_balance,
                 "active_period_id": visible_active_period.id if visible_active_period else None,
                 "status": "open" if active_period is not None else "archived",

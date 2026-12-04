@@ -95,7 +95,7 @@ export function CashPeriodAdminPage() {
   }
 
   function validateForm(): string | null {
-    if (!form.name.trim()) return "Die Bezeichnung der Kasse darf nicht leer sein.";
+    if (!form.name.trim()) return "Die Bezeichnung des Buchungszeitraums darf nicht leer sein.";
     if (!form.opening_amount.trim()) return "Der Ausgangsbetrag darf nicht leer sein.";
     if (!form.start_date) return "Der Beginn ist erforderlich.";
     if (form.end_date && form.end_date < form.start_date) return "Das Ende darf nicht vor dem Beginn liegen.";
@@ -119,7 +119,7 @@ export function CashPeriodAdminPage() {
     try {
       if (editingId) {
         await updateCashPeriod(editingId, payload);
-        setMessage("Kasse wurde aktualisiert.");
+        setMessage("Buchungszeitraum wurde aktualisiert.");
       } else {
         await createCashPeriod({ ...payload, currency: "THB" });
         setMessage("Kasse wurde geöffnet.");
@@ -209,7 +209,7 @@ export function CashPeriodAdminPage() {
           <div>
             <p>Gemeinsame Kasse</p>
             <h1>{user?.cashbook_name || "Kasse"}</h1>
-            <span>Aktueller Bestand und abgeschlossene Kassenstände im Überblick.</span>
+            <span>Aktueller Bestand und Buchungszeiträume im Überblick.</span>
           </div>
           {isAdmin && cashPeriods.length === 0 ? (
             <button className="desktop-primary-action" onClick={() => { resetForm(); setIsFormOpen(true); }} type="button"><Plus aria-hidden="true" />Kasse öffnen</button>
@@ -217,7 +217,7 @@ export function CashPeriodAdminPage() {
         </header>
 
         {message ? <p className="form-success" role="status">{message}</p> : null}
-        {error ? <div className="form-error" role="alert"><p>{error}</p><button className="secondary-action" type="button" onClick={() => void loadCashPeriods()}>Erneut laden</button></div> : null}
+        {error && !isFormOpen && !closeTarget ? <div className="form-error" role="alert"><p>{error}</p><button className="secondary-action" type="button" onClick={() => void loadCashPeriods()}>Erneut laden</button></div> : null}
         {isLoading ? <div className="desktop-dashboard__skeleton" aria-label="Kassendaten werden geladen" /> : null}
         {!isLoading && cashPeriods.length === 0 ? <section className="desktop-panel desktop-dashboard__empty"><h2>Diese Kasse wurde noch nicht geöffnet</h2><p>Öffne die Kasse, um Buchungen zu erfassen.</p></section> : null}
 
@@ -231,7 +231,7 @@ export function CashPeriodAdminPage() {
               </div>
               <div className="desktop-current-period__actions">
                 <Link className="secondary-action" to={`/overview?period=${activePeriod.id}`}><Eye aria-hidden="true" />Details</Link>
-                {isAdmin ? <button className="secondary-action" onClick={() => startEdit(activePeriod)} type="button"><Pencil aria-hidden="true" />Bearbeiten</button> : null}
+                {isAdmin ? <button className="secondary-action" onClick={() => startEdit(activePeriod)} type="button"><Pencil aria-hidden="true" />Zeitraum bearbeiten</button> : null}
                 <button className="secondary-action" disabled={exportingId === activePeriod.id} onClick={() => void handleExport(activePeriod)} type="button"><Download aria-hidden="true" />{exportingId === activePeriod.id ? "Export läuft …" : "Excel"}</button>
                 {isAdmin ? <button className="desktop-period-close-action" onClick={() => startClose(activePeriod)} type="button">Kasse abschließen</button> : null}
               </div>
@@ -255,10 +255,10 @@ export function CashPeriodAdminPage() {
 
         {!isLoading && cashPeriods.length > 0 ? (
           <section className="desktop-panel desktop-cash-periods__archive" aria-labelledby="desktop-period-archive-title">
-            <div className="desktop-panel__heading"><div><span>Historie</span><h2 id="desktop-period-archive-title">Kassenarchiv</h2></div><small>{cashPeriods.length} Kassenstand{cashPeriods.length === 1 ? "" : "e"}</small></div>
+            <div className="desktop-panel__heading"><div><span>Historie</span><h2 id="desktop-period-archive-title">Kassenarchiv</h2></div><small>{cashPeriods.length} {cashPeriods.length === 1 ? "Zeitraum" : "Zeiträume"}</small></div>
             <div className="desktop-table-scroller">
               <table>
-                <thead><tr><th>Kassenstand</th><th>Zeitraum</th><th>Status</th><th>Einnahmen</th><th>Ausgaben</th><th>Saldo</th><th>Buchungen</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
+                <thead><tr><th>Buchungszeitraum</th><th>Datum</th><th>Status</th><th>Einnahmen</th><th>Ausgaben</th><th>Saldo</th><th>Buchungen</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
                 <tbody>
                   {cashPeriods.map((cashPeriod) => (
                     <tr key={cashPeriod.id}>
@@ -279,21 +279,22 @@ export function CashPeriodAdminPage() {
         ) : null}
 
         {isAdmin ? (
-          <AppDialog description={editingId ? "Änderungen gelten sofort für die aktive Kasse." : "Lege den Anfangsbestand fest."} isOpen={isFormOpen} onClose={resetForm} preventClose={isSaving} title={editingId ? "Kasse bearbeiten" : "Kasse öffnen"}>
+          <AppDialog description={editingId ? "Hier änderst du den Zeitraum. Den Namen der Kasse änderst du unter Kassen verwalten → Umbenennen." : "Lege den Anfangsbestand fest."} isOpen={isFormOpen} onClose={resetForm} preventClose={isSaving} title={editingId ? "Zeitraum bearbeiten" : "Kasse öffnen"}>
             <form className="stack-form" onSubmit={(event) => void handleSubmit(event)}>
-              <label className="form-field"><span>Bezeichnung</span><input maxLength={80} required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+              {error ? <p className="form-error" role="alert">{error}</p> : null}
+              <label className="form-field"><span>Name des Buchungszeitraums</span><input maxLength={80} required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
               <label className="form-field"><span>Ausgangsbetrag</span><input inputMode="decimal" placeholder="20000.00" required value={form.opening_amount} onChange={(event) => setForm({ ...form, opening_amount: event.target.value })} /></label>
               <div className="money-preview"><span>Formatierte Vorschau</span><strong>{form.opening_amount ? formatThaiBaht(normalizeAmountInput(form.opening_amount)) : "THB 0.00"}</strong></div>
               <label className="form-field"><span>Beginn</span><input required type="date" value={form.start_date} onChange={(event) => handleStartDateChange(event.target.value)} /></label>
               <label className="form-field"><span>Ende optional</span><input type="date" value={form.end_date} onChange={(event) => setForm({ ...form, end_date: event.target.value })} /></label>
               <div className="settings-list"><div><span>Währung</span><strong>Thai Baht / THB</strong></div></div>
-              <button className="primary-action" disabled={isSaving} type="submit">{editingId ? "Kasse speichern" : "Kasse öffnen"}</button>
+              <button className="primary-action" disabled={isSaving} type="submit">{editingId ? "Zeitraum speichern" : "Kasse öffnen"}</button>
               <button className="secondary-action" disabled={isSaving} onClick={resetForm} type="button">Abbrechen</button>
             </form>
           </AppDialog>
         ) : null}
         <AppDialog description="Bitte prüfe alle Werte. Nach dem Schließen können die archivierten Buchungen nicht mehr verändert oder gelöscht werden." isOpen={Boolean(closeTarget)} onClose={() => setCloseTarget(null)} preventClose={isSaving} title="Kasse schließen">
-          {closeTarget ? <div className="stack-form"><div className="closing-summary"><strong>{user?.cashbook_name}</strong><span>{closeTarget.name}</span></div><div className="cash-period-metrics"><span><small>Beginn</small><strong>{formatDate(closeTarget.start_date)}</strong></span><span><small>Abschlussdatum</small><strong>{formatDate(closeEndDate)}</strong></span><span><small>Anfangsbestand</small><strong>{formatThaiBaht(closeTarget.opening_amount, closeTarget.currency)}</strong></span><span><small>Einnahmen</small><strong>{formatThaiBaht(closeTarget.income_amount, closeTarget.currency)}</strong></span><span><small>Ausgaben</small><strong>{formatThaiBaht(closeTarget.spent_amount, closeTarget.currency)}</strong></span><span><small>Endbestand</small><strong>{formatThaiBaht(closeTarget.remaining_amount, closeTarget.currency)}</strong></span><span><small>Buchungen</small><strong>{closeTarget.transaction_count}</strong></span></div><label className="form-field"><span>Enddatum</span><input data-autofocus max={new Date().toISOString().slice(0, 10)} min={closeTarget.start_date} onChange={(event) => setCloseEndDate(event.target.value)} required type="date" value={closeEndDate} /></label><p className="form-error" role="note">Nach dem Schließen können die archivierten Buchungen nicht mehr verändert oder gelöscht werden.</p><button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse endgültig schließen</button><button className="secondary-action" disabled={isSaving} onClick={() => setCloseTarget(null)} type="button">Abbrechen</button></div> : null}
+          {closeTarget ? <div className="stack-form">{error ? <p className="form-error" role="alert">{error}</p> : null}<div className="closing-summary"><strong>{user?.cashbook_name}</strong><span>{closeTarget.name}</span></div><div className="cash-period-metrics"><span><small>Beginn</small><strong>{formatDate(closeTarget.start_date)}</strong></span><span><small>Abschlussdatum</small><strong>{formatDate(closeEndDate)}</strong></span><span><small>Anfangsbestand</small><strong>{formatThaiBaht(closeTarget.opening_amount, closeTarget.currency)}</strong></span><span><small>Einnahmen</small><strong>{formatThaiBaht(closeTarget.income_amount, closeTarget.currency)}</strong></span><span><small>Ausgaben</small><strong>{formatThaiBaht(closeTarget.spent_amount, closeTarget.currency)}</strong></span><span><small>Endbestand</small><strong>{formatThaiBaht(closeTarget.remaining_amount, closeTarget.currency)}</strong></span><span><small>Buchungen</small><strong>{closeTarget.transaction_count}</strong></span></div><label className="form-field"><span>Enddatum</span><input data-autofocus max={new Date().toISOString().slice(0, 10)} min={closeTarget.start_date} onChange={(event) => setCloseEndDate(event.target.value)} required type="date" value={closeEndDate} /></label><p className="form-error" role="note">Nach dem Schließen können die archivierten Buchungen nicht mehr verändert oder gelöscht werden.</p><button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse jetzt schließen</button><button className="secondary-action" disabled={isSaving} onClick={() => setCloseTarget(null)} type="button">Abbrechen</button></div> : null}
         </AppDialog>
       </main>
     );
@@ -313,9 +314,9 @@ export function CashPeriodAdminPage() {
         ) : undefined}
       />
 
-      <p className="section-intro">Aktiver Bestand und Archiv dieser Kasse.</p>
+      <p className="section-intro">Hier siehst du die Buchungszeiträume dieser Kasse. Beim Wiederöffnen beginnt ein neuer Zeitraum mit dem letzten Kassenstand.</p>
       {message ? <p className="form-success" role="status">{message}</p> : null}
-      {error ? <div className="form-error" role="alert"><p>{error}</p><button className="secondary-action" type="button" onClick={() => void loadCashPeriods()}>Erneut laden</button></div> : null}
+      {error && !isFormOpen && !closeTarget ? <div className="form-error" role="alert"><p>{error}</p><button className="secondary-action" type="button" onClick={() => void loadCashPeriods()}>Erneut laden</button></div> : null}
 
       <div className="cash-period-archive" aria-live="polite">
         {isLoading ? <AppCard><div className="list-skeleton" aria-label="Kassendaten werden geladen" /></AppCard> : null}
@@ -341,7 +342,7 @@ export function CashPeriodAdminPage() {
             <div className="action-row action-row--wrap">
               <Link className="secondary-action" to={`/overview?period=${cashPeriod.id}`}><Eye aria-hidden="true" />Ansehen</Link>
               {isAdmin && cashPeriod.status === "active" ? (
-                <button className="secondary-action" onClick={() => startEdit(cashPeriod)} type="button"><Pencil aria-hidden="true" />Bearbeiten</button>
+                <button className="secondary-action" onClick={() => startEdit(cashPeriod)} type="button"><Pencil aria-hidden="true" />Zeitraum bearbeiten</button>
               ) : null}
               <button className="primary-action" disabled={exportingId === cashPeriod.id} onClick={() => void handleExport(cashPeriod)} type="button"><Download aria-hidden="true" />{exportingId === cashPeriod.id ? "Export wird erstellt …" : "Excel exportieren"}</button>
             </div>
@@ -358,15 +359,16 @@ export function CashPeriodAdminPage() {
       ) : null}
 
       {isAdmin ? (
-        <AppDialog description={editingId ? "Änderungen gelten sofort für die aktive Kasse." : "Lege den Anfangsbestand fest."} isOpen={isFormOpen} onClose={resetForm} preventClose={isSaving} title={editingId ? "Kasse bearbeiten" : "Kasse öffnen"}>
+        <AppDialog description={editingId ? "Hier änderst du den Zeitraum. Den Namen der Kasse änderst du unter Kassen verwalten → Umbenennen." : "Lege den Anfangsbestand fest."} isOpen={isFormOpen} onClose={resetForm} preventClose={isSaving} title={editingId ? "Zeitraum bearbeiten" : "Kasse öffnen"}>
           <form className="stack-form" onSubmit={(event) => void handleSubmit(event)}>
-            <label className="form-field"><span>Bezeichnung</span><input maxLength={80} required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+              {error ? <p className="form-error" role="alert">{error}</p> : null}
+            <label className="form-field"><span>Name des Buchungszeitraums</span><input maxLength={80} required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
             <label className="form-field"><span>Ausgangsbetrag</span><input inputMode="decimal" placeholder="20000.00" required value={form.opening_amount} onChange={(event) => setForm({ ...form, opening_amount: event.target.value })} /></label>
             <div className="money-preview"><span>Formatierte Vorschau</span><strong>{form.opening_amount ? formatThaiBaht(normalizeAmountInput(form.opening_amount)) : "THB 0.00"}</strong></div>
             <label className="form-field"><span>Beginn</span><input required type="date" value={form.start_date} onChange={(event) => handleStartDateChange(event.target.value)} /></label>
             <label className="form-field"><span>Ende optional</span><input type="date" value={form.end_date} onChange={(event) => setForm({ ...form, end_date: event.target.value })} /></label>
             <div className="settings-list"><div><span>Währung</span><strong>Thai Baht / THB</strong></div></div>
-            <button className="primary-action" disabled={isSaving} type="submit">{editingId ? "Kasse speichern" : "Kasse öffnen"}</button>
+            <button className="primary-action" disabled={isSaving} type="submit">{editingId ? "Zeitraum speichern" : "Kasse öffnen"}</button>
             <button className="secondary-action" disabled={isSaving} onClick={resetForm} type="button">Abbrechen</button>
           </form>
         </AppDialog>
@@ -378,7 +380,7 @@ export function CashPeriodAdminPage() {
       <AppDialog description="Bitte prüfe alle Werte. Nach dem Schließen können die archivierten Buchungen nicht mehr verändert oder gelöscht werden." isOpen={Boolean(closeTarget)} onClose={() => setCloseTarget(null)} preventClose={isSaving} title="Kasse schließen">
         {closeTarget ? (
           <div className="stack-form">
-            <div className="closing-summary"><strong>{user?.cashbook_name}</strong><span>{closeTarget.name}</span></div>
+            {error ? <p className="form-error" role="alert">{error}</p> : null}<div className="closing-summary"><strong>{user?.cashbook_name}</strong><span>{closeTarget.name}</span></div>
             <div className="cash-period-metrics">
               <span><small>Beginn</small><strong>{formatDate(closeTarget.start_date)}</strong></span>
               <span><small>Abschlussdatum</small><strong>{formatDate(closeEndDate)}</strong></span>
@@ -390,7 +392,7 @@ export function CashPeriodAdminPage() {
             </div>
             <label className="form-field"><span>Enddatum</span><input data-autofocus max={new Date().toISOString().slice(0, 10)} min={closeTarget.start_date} onChange={(event) => setCloseEndDate(event.target.value)} required type="date" value={closeEndDate} /></label>
             <p className="form-error" role="note">Nach dem Schließen können die archivierten Buchungen nicht mehr verändert oder gelöscht werden.</p>
-            <button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse endgültig schließen</button>
+            <button className="primary-action category-danger-action" disabled={isSaving || !closeEndDate} onClick={() => void handleClose()} type="button">Kasse jetzt schließen</button>
             <button className="secondary-action" disabled={isSaving} onClick={() => setCloseTarget(null)} type="button">Abbrechen</button>
           </div>
         ) : null}

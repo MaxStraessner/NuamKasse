@@ -84,6 +84,22 @@ def test_admin_and_member_share_period_categories_balance_and_creator(client, db
     assert notes == {"Markt", "Bäckerei"}
 
 
+def test_rename_changes_shared_name_only_and_requires_book_admin(client, db_session):
+    admin = create_test_user(db_session, username="harald", role=UserRole.admin)
+    create_test_user(db_session, username="nuam")
+    period = create_period(db_session, admin.id)
+    path = f"/api/v1/cashbooks/{period.cashbook_id}"
+    login(client, "harald")
+    assert client.patch(path, json={"name": " "}).status_code == 422
+    assert client.patch(path, json={"name": " Zuhause "}).json()["name"] == "Zuhause"
+    assert client.get("/api/v1/cashbooks").json()[0]["shared_with"] == ["Nuam"]
+    login(client, "nuam")
+    assert client.patch(path, json={"name": "Other"}).status_code == 403
+    assert client.get("/api/v1/auth/me").json()["cashbook_name"] == "Zuhause"
+    assert client.get("/api/v1/cashbooks").json()[0]["shared_with"] == ["Harald"]
+    assert client.get("/api/v1/cash-periods/current").json()["name"] == "August 2026"
+
+
 def test_cashbook_admin_can_add_and_remove_existing_user_and_member_cannot_manage(client, db_session):
     admin = create_test_user(db_session, username="admin", role=UserRole.admin)
     member = create_test_user(db_session, username="nuam", role=UserRole.member)
@@ -647,6 +663,8 @@ def test_member_can_copy_shared_cashbook_categories_and_read_inherited_images(
     )
     assert image.status_code == 200
     assert image.content == b"shared-preview"
+    assert client.get(inherited["image_url"]).content == b"shared-preview"
+    assert client.get(inherited["image_url"], headers={"X-Cashbook-ID": str(source_cashbook.id)}).status_code == 404
     assert {path.relative_to(image_root) for path in image_root.rglob("*.*")} == files_before
     assert db_session.get(Category, category.id).image_path == category.image_path
     assert db_session.query(CashbookMembership).filter_by(

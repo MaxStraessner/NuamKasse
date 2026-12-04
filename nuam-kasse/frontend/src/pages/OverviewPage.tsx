@@ -491,9 +491,9 @@ export function OverviewPage() {
           </div>
           {periodOptions.length > 0 ? (
             <label className="desktop-period-select">
-              <span>Kassenstand</span>
+              <span>Buchungszeitraum</span>
               <select onChange={(event) => selectPeriod(event.target.value)} value={selectedPeriodId ?? ""}>
-                <option value="">Aktive Kasse</option>
+                <option value="">Laufender Zeitraum</option>
                 {periodOptions.filter((period) => period.status !== "active").map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}
               </select>
             </label>
@@ -514,7 +514,7 @@ export function OverviewPage() {
 
         {overview && cashPeriod ? (
           <>
-            <section className="desktop-bookings__summary" aria-label="Kennzahlen des ausgewählten Kassenstands">
+            <section className="desktop-bookings__summary" aria-label="Kennzahlen des ausgewählten Buchungszeitraums">
               <article className="desktop-metric desktop-metric--balance"><span className="desktop-metric__label">Verbleibend</span><strong>{formatThaiBaht(overview.summary.remaining_amount, cashPeriod.currency)}</strong><small>{cashPeriod.name}</small></article>
               <article className="desktop-metric desktop-metric--income"><span className="desktop-metric__label">Einnahmen</span><strong>{formatThaiBaht(overview.summary.income_amount, cashPeriod.currency)}</strong><small>{formatExpenseCount(overview.summary.active_expense_count)}</small></article>
               <article className="desktop-metric desktop-metric--expense"><span className="desktop-metric__label">Ausgaben</span><strong>{formatThaiBaht(overview.summary.spent_amount, cashPeriod.currency)}</strong><small>{percentSpent.toFixed(2)} Prozent des Ausgangsbetrags</small></article>
@@ -585,9 +585,9 @@ export function OverviewPage() {
         title="Übersicht"
         action={periodOptions.length > 0 ? (
           <label className="period-select">
-            <span>Kassenstand</span>
+            <span>Buchungszeitraum</span>
             <select onChange={(event) => selectPeriod(event.target.value)} value={selectedPeriodId ?? ""}>
-              <option value="">Aktive Kasse</option>
+              <option value="">Laufender Zeitraum</option>
               {periodOptions
                 .filter((period) => period.status !== "active")
                 .map((period) => (
@@ -630,7 +630,7 @@ export function OverviewPage() {
 
       {overview && cashPeriod ? (
         <>
-          <AppCard ariaLabel="Aktiver Kassenstand">
+          <AppCard ariaLabel="Buchungszeitraum und Kassenstand">
             <div className="overview-period">
               <div>
                 <span className="home-header__eyebrow">{cashPeriod.status === "active" ? "Aktiv" : "Abgeschlossen"}</span>

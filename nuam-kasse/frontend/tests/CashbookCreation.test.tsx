@@ -198,7 +198,7 @@ describe("Cashbook creation", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Kasse schließen" })[0]);
     let dialog = screen.getByRole("dialog", { name: "Kasse schließen" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Kasse endgültig schließen" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kasse jetzt schließen" }));
     await waitFor(() => expect(requests.some((request) => request.includes("POST") && request.endsWith("/cashbooks/1/close"))).toBe(true));
     expect((await screen.findAllByText("Nuam Kasse")).length).toBeGreaterThan(0);
 

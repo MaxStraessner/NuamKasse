@@ -47,6 +47,11 @@ class CashbookMemberCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class CashbookRename(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
 class CashbookCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     opening_amount: str = Field(min_length=1, max_length=20)
@@ -60,6 +65,7 @@ class CashbookCreate(BaseModel):
 
 class CashbookListItem(CashbookRead):
     role: CashbookRole
+    shared_with: list[str]
     current_balance: str
     active_period_id: int | None
     status: Literal["open", "archived"]

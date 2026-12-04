@@ -2,6 +2,19 @@
 
 Nuam Kasse ist die technische Grundlage fuer eine kleine gemeinsame Kassenbuch-Web-App. Die App ist mobile-first ausgelegt, als Progressive Web App vorbereitet und fuer ein eigenstaendiges Produktionsdeployment auf einem Hostinger VPS dokumentiert.
 
+## Eine Kasse zu zweit nutzen
+
+Jede Person hat ein **Konto** mit eigenem Anmeldenamen und Passwort. Die **Kasse** ist das gemeinsame Buch. Der **Kassenstand** ist der verfügbare Geldbetrag. Ein **Buchungszeitraum** fasst die Buchungen zwischen Öffnen und Abschließen zusammen.
+
+1. Unter **Einstellungen → Konten und Passwörter** prüfen, ob die zweite Person schon ein Konto hat. Nur bei Bedarf ein neues anlegen.
+2. Unter **Kassen verwalten → Kasse teilen** das vorhandene Konto auswählen. Diese Freigabe umfasst auch ältere und künftige Zeiträume. Für eingeschränkte Freigaben die Zugriffsrechte beim Konto bearbeiten.
+3. Auf dem zweiten Handy mit dem eigenen Benutzernamen anmelden und die App neu laden. Oben dieselbe Kasse wählen. Unter **Kassen verwalten** zeigt „Geteilt mit“ die weiteren aktiven Konten mit Anzeigenamen. Der Browser merkt sich die Auswahl pro Konto.
+4. Zum Buchen Bild und Betrag wählen. Minus steht für Ausgaben, Plus für Einnahmen. Der Haken speichert. Die Bestätigung zeigt Bild und Betrag. Eigene Fotos haben Vorrang vor Standardsymbolen.
+
+**Neuer Monat.** Für einen getrennten Abschluss dieselbe Kasse schließen und wieder öffnen. Der Endbetrag wird übernommen und die bisherigen Freigaben bleiben bestehen. Eine neu angelegte Kasse hat eigene Buchungen und Freigaben. Zum Ändern des Namens genügt **Umbenennen**.
+
+**Anmeldung am Handy.** Nur über eine vertrauenswürdige HTTPS-Adresse anmelden. Der Benutzername ignoriert Großschreibung und äußere Leerzeichen. Ein vorangestelltes @ aus älteren Ansichten wird akzeptiert, wenn kein Konto genau so heißt. Beim Passwort zählt jedes Zeichen. Bei Bedarf kann die Kontoverwaltung ein Startpasswort setzen. Dadurch werden alle bisherigen Sitzungen dieses Kontos beendet. Beim nächsten Anmelden zuerst das Startpasswort und dann ein eigenes Passwort eingeben. Auf dem persönlichen Handy kann der Passwortmanager die nächste Anmeldung vereinfachen.
+
 ## Version 0.7 – Mobile Experience Refresh
 
 - rollenbasierte Verwaltungsnavigation mit geschützten Admin-Routen
@@ -11,7 +24,7 @@ Nuam Kasse ist die technische Grundlage fuer eine kleine gemeinsame Kassenbuch-W
 - neu strukturierte Einstellungen sowie mobile Benutzer-, Kategorien- und Kassenverwaltung
 - vereinheitlichte Navigation, Typografie, Touchflächen, Lade- und Statuszustände
 
-Umgesetzt sind die technische Basis, Benutzerauthentifizierung mit Rollen und serverseitigen Sitzungen, das Kategorienmodul als Stammdatenverwaltung, das Kassenmodul fuer aktive und abgeschlossene Kassenperioden, das Buchungsmodul fuer Ausgaben und Stornierungen, das Uebersichtsmodul fuer Auswertungen sowie PWA- und Deployment-Vorbereitung. Exporte sind bewusst noch nicht enthalten.
+Umgesetzt sind die technische Basis, Benutzerauthentifizierung mit Rollen und serverseitigen Sitzungen, das Kategorienmodul als Stammdatenverwaltung, das Kassenmodul fuer aktive und abgeschlossene Kassenperioden, das Buchungsmodul fuer Ausgaben und Stornierungen, das Uebersichtsmodul fuer Auswertungen sowie PWA- und Deployment-Vorbereitung. Buchungszeiträume können als Excel-Datei exportiert werden.
 
 ## Architektur
 
@@ -260,6 +273,7 @@ Sicherheitsentscheidungen:
 
 API-Endpunkte:
 
+- `PATCH /api/v1/cashbooks/{cashbook_id}` ändert den Kassennamen für alle zugeordneten Konten.
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/me`
@@ -297,7 +311,7 @@ Einrichtungsablauf:
 2. Datenbankmigration ausfuehren.
 3. Ersten Administrator ueber CLI anlegen.
 4. Als Administrator anmelden.
-5. Nuam ueber die Benutzerverwaltung anlegen.
+5. Unter Konten und Passwörter das zweite Konto anlegen und die gemeinsame Kasse freigeben.
 6. Als Administrator abmelden.
 7. Als Nuam mit dem vorlaeufigen Passwort anmelden.
 8. Eigenes Passwort vergeben.
@@ -599,8 +613,8 @@ Fachliche Berechnungen:
 
 Rollen und Berechtigungen:
 
-- Mitglieder sehen nur die aktive Kassenperiode, gueltige Buchungen, Kategorie- und Benutzersummen.
-- Mitglieder sehen keine historischen Perioden, keine stornierten Buchungen und keine Stornierungsdetails.
+- Konten sehen die jeweils freigegebenen Buchungszeiträume, gültige Buchungen sowie Kategorie- und Benutzersummen.
+- Historische Zeiträume sind je nach Freigabe sichtbar. Stornierungsdetails bleiben der Kassenverwaltung vorbehalten.
 - Administratoren sehen aktive und abgeschlossene Kassenperioden, historische Zusammenfassungen, stornierte Buchungen, Stornierer, Stornierungszeitpunkt und optionalen Grund.
 - Alle Regeln werden im Backend geprueft; Frontend-Ausblendung ersetzt keine Berechtigung.
 
@@ -680,7 +694,7 @@ Frontend:
 - Der vorhandene Navigationspunkt `Uebersicht` oeffnet jetzt `OverviewPage`.
 - Die Seite zeigt Kassenperiodenkopf, verbleibenden Betrag, Ausgaben, Ausgangsbetrag, Kategorieauswertung, Benutzerauswertung und eine paginierte Buchungsliste.
 - Administratoren koennen abgeschlossene Perioden auswaehlen und stornierte Buchungen einblenden.
-- Mitglieder sehen keine Periodenauswahl und keine stornierten Buchungen.
+- Die Periodenauswahl richtet sich nach den freigegebenen Zeiträumen.
 - Kategorie- und Benutzerzeilen setzen den jeweiligen Buchungsfilter.
 - Aktive Filter werden als entfernbare Chips angezeigt.
 - Zeitraumfilter: gesamte Periode, heute, letzte 7 Tage und benutzerdefiniert.
