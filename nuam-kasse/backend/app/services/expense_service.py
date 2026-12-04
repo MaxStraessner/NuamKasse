@@ -262,7 +262,7 @@ def void_expense(
         .with_for_update()
     )
     if cash_period is None:
-        raise ExpenseServiceError("Kassenstand nicht gefunden.", code="cash_period_not_found", status_code=404)
+        raise ExpenseServiceError("Buchungszeitraum nicht gefunden.", code="cash_period_not_found", status_code=404)
     if cash_period.status != CashPeriodStatus.active:
         raise ExpenseServiceError(
             "Die Kasse ist bereits geschlossen.",
@@ -315,7 +315,7 @@ def update_expense(
         .with_for_update()
     )
     if cash_period is None:
-        raise ExpenseServiceError("Kassenstand nicht gefunden.", code="cash_period_not_found", status_code=404)
+        raise ExpenseServiceError("Buchungszeitraum nicht gefunden.", code="cash_period_not_found", status_code=404)
     if cash_period.status != CashPeriodStatus.active:
         raise ExpenseServiceError(
             "Die Kasse ist bereits geschlossen.",

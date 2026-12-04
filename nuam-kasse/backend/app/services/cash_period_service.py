@@ -172,7 +172,7 @@ def update_cash_period(
 ) -> CashPeriod:
     if cash_period.status == CashPeriodStatus.closed:
         raise CashPeriodServiceError(
-            "Ein archivierter Kassenstand kann nicht mehr verändert werden.",
+            "Ein archivierter Buchungszeitraum kann nicht mehr verändert werden.",
             code="cash_period_closed",
             conflict=True,
         )
@@ -227,7 +227,7 @@ def close_cash_period(
     )
     if cash_period is None:
         raise CashPeriodServiceError(
-            "Kassenstand nicht gefunden.", code="cash_period_not_found"
+            "Buchungszeitraum nicht gefunden.", code="cash_period_not_found"
         )
     if cash_period.status == CashPeriodStatus.closed:
         raise CashPeriodServiceError(
@@ -257,7 +257,7 @@ def close_cash_period(
     except IntegrityError as exc:
         db.rollback()
         raise CashPeriodServiceError(
-            "Der Kassenstand wurde parallel verändert. Bitte lade die Ansicht neu.",
+            "Der Buchungszeitraum wurde parallel verändert. Bitte lade die Ansicht neu.",
             code="cash_period_close_conflict",
             conflict=True,
         ) from exc
@@ -291,7 +291,7 @@ def start_next_cash_period(
     )
     if previous_period is None:
         raise CashPeriodServiceError(
-            "Es gibt keinen archivierten Kassenstand als Ausgangspunkt.",
+            "Es gibt keinen archivierten Buchungszeitraum als Ausgangspunkt.",
             code="closed_cash_period_required",
             conflict=True,
         )
@@ -317,7 +317,7 @@ def start_next_cash_period(
     except IntegrityError as exc:
         db.rollback()
         raise CashPeriodServiceError(
-            "Der Kassenstand wurde parallel verändert. Bitte lade die Ansicht neu.",
+            "Der Buchungszeitraum wurde parallel verändert. Bitte lade die Ansicht neu.",
             code="cash_period_start_conflict",
             conflict=True,
         ) from exc

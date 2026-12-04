@@ -21,6 +21,7 @@ from app.schemas.cashbook import (
     CashbookMemberCreate,
     CashbookMembershipRead,
     CashbookRead,
+    CashbookRename,
 )
 from app.services.cashbook_service import (
     CashbookAccess,
@@ -99,6 +100,20 @@ def create_cashbook_endpoint(
         )
     except CashbookServiceError as exc:
         raise _service_error(exc) from exc
+
+
+@router.patch("/{cashbook_id}", response_model=CashbookRead)
+def rename_cashbook(
+    cashbook_id: int,
+    payload: CashbookRename,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_password_change_completed),
+):
+    cashbook = _cashbook_admin_access(db, user, cashbook_id).cashbook
+    cashbook.name = payload.name
+    db.commit()
+    db.refresh(cashbook)
+    return cashbook
 
 
 @router.post("/{cashbook_id}/close", response_model=CashPeriodCloseResult)

@@ -213,7 +213,7 @@ def get_overview_cash_period_by_id(
     )
     if cash_period is None:
         raise OverviewServiceError(
-            "Kassenstand nicht gefunden.",
+            "Buchungszeitraum nicht gefunden.",
             code="cash_period_not_found",
             status_code=404,
         )

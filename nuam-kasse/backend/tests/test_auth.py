@@ -25,6 +25,18 @@ def test_successful_login_sets_cookie_and_stores_hashed_session(client, db_sessi
     assert user.last_login_at is not None
 
 
+def test_mobile_login_accepts_old_display_prefix_but_preserves_literal_accounts(client, db_session):
+    create_test_user(db_session, username="Nuam", password="exact pass ")
+    def sign_in(password):
+        return client.post("/api/v1/auth/login", json={"username": " @nUaM ", "password": password})
+
+    assert sign_in("exact pass ").json()["username"] == "Nuam"
+    assert sign_in("exact pass").status_code == 401
+    create_test_user(db_session, username="@Nuam", password="other pass")
+    assert sign_in("exact pass ").status_code == 401
+    assert sign_in("other pass").json()["username"] == "@Nuam"
+
+
 def test_login_rejects_wrong_username_and_password(client, db_session):
     create_test_user(db_session, username="nuam", password="secret-123")
 
