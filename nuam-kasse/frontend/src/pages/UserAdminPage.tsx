@@ -71,9 +71,13 @@ const actionLabels: Record<string, string> = {
 
 const periodAccessLabels: Record<PeriodAccessMode, string> = {
   all: "Gesamtes Kassenarchiv",
-  selected: "Ausgewählte Kassenstände",
+  selected: "Ausgewählte Buchungszeiträume",
   current_and_future: "Aktuell und zukünftig",
 };
+
+function hasOpenPeriod(book: CashbookAccessOption) {
+  return book.periods.some((period) => period.status === "active");
+}
 
 function userAccessSummary(user: User): string {
   const accesses = user.cashbook_accesses ?? [];
@@ -87,7 +91,7 @@ function userPeriodSummary(user: User): string {
   if (accesses.length === 0) return "Kein Zugriff";
   if (accesses.length === 1)
     return periodAccessLabels[accesses[0].period_access_mode];
-  return `${user.accessible_period_count ?? 0} Kassenstände`;
+  return `${user.accessible_period_count ?? 0} Buchungszeiträume`;
 }
 
 function blankAccessDraft(options: CashbookAccessOption[]): AccessDraft {
@@ -177,7 +181,7 @@ function AccessEditor({
 
   return (
     <div className="access-editor">
-      {options.map((cashbook) => {
+      {[...options].sort((a, b) => Number(hasOpenPeriod(b)) - Number(hasOpenPeriod(a))).map((cashbook) => {
         const access = draft[cashbook.id] ?? {
           enabled: false,
           role: "member",
@@ -203,7 +207,7 @@ function AccessEditor({
               />
               <span>
                 <strong>{cashbook.name}</strong>
-                <small>Kassenzugriff</small>
+                <small>{hasOpenPeriod(cashbook) ? "Geöffnet" : "Kein laufender Zeitraum"}</small>
               </span>
             </label>
             {access.enabled ? (
@@ -219,7 +223,7 @@ function AccessEditor({
                     }
                     value={access.role}
                   >
-                    <option value="member">Mitglied</option>
+                    <option value="member">Buchen</option>
                     <option value="admin">Kassenadministrator</option>
                   </select>
                 </label>
@@ -235,19 +239,19 @@ function AccessEditor({
                     value={access.mode}
                   >
                     <option value="all">Gesamtes Kassenarchiv</option>
-                    <option value="selected">Bestimmte Kassenstände</option>
+                    <option value="selected">Bestimmte Buchungszeiträume</option>
                     <option value="current_and_future">
-                      Aktuelle und zukünftige Kassenstände
+                      Aktuelle und zukünftige Buchungszeiträume
                     </option>
                   </select>
                 </label>
                 {access.mode === "selected" ? (
                   <div
                     className="period-checklist"
-                    aria-label={`Kassenstände ${cashbook.name}`}
+                    aria-label={`Buchungszeiträume ${cashbook.name}`}
                   >
                     {cashbook.periods.length === 0 ? (
-                      <small>Noch keine archivierten Kassenstände vorhanden.</small>
+                      <small>Noch keine archivierten Buchungszeiträume vorhanden.</small>
                     ) : null}
                     {cashbook.periods.map((period) => (
                       <label key={period.id}>
@@ -276,7 +280,7 @@ function AccessEditor({
                 ) : null}
                 {access.mode === "current_and_future" ? (
                   <p className="help-copy">
-                    Der aktuell aktive und jeder später beginnende Kassenstand werden
+                    Der aktuell aktive und jeder später beginnende Buchungszeitraum werden
                     automatisch freigegeben.
                   </p>
                 ) : null}
@@ -344,6 +348,8 @@ export function UserAdminPage() {
   }, []);
 
   async function openUser(user: User) {
+    setError(null);
+    setMessage(null);
     setSelectedUserId(user.id);
     setAccountForm({
       username: user.username,
@@ -383,7 +389,7 @@ export function UserAdminPage() {
       setCreateAccess(blankAccessDraft(options));
       setIsCreateOpen(false);
       setMessage(
-        "Benutzer wurde sicher angelegt. Beim ersten Anmelden ist ein eigenes Passwort erforderlich.",
+        `Konto angelegt. ${accessPayload(createAccess).length ? "Die gewählten Kassen sind zugeordnet." : "Noch keine Kasse zugeordnet."} Beim ersten Anmelden bitte das Startpasswort ändern.`,
       );
     } catch (err) {
       setError(
@@ -400,8 +406,8 @@ export function UserAdminPage() {
     try {
       const updated = await updateUser(selectedUser.id, accountForm);
       replaceUser(updated);
-      setMessage("Kontodaten wurden aktualisiert.");
       await openUser(updated);
+      setMessage("Kontodaten wurden aktualisiert.");
     } catch (err) {
       setError(
         err instanceof Error
@@ -441,13 +447,10 @@ export function UserAdminPage() {
         new_password_confirmation: passwordForm.confirmation,
       });
       setPasswordForm({ password: "", confirmation: "" });
-      const refreshed = (await listUsers()).find(
-        (user) => user.id === selectedUser.id,
-      );
-      if (refreshed) replaceUser(refreshed);
-      setAuditLog(await listUserAuditLog(selectedUser.id));
+      replaceUser({ ...selectedUser, must_change_password: true });
+      setAuditLog(await listUserAuditLog(selectedUser.id).catch(() => []));
       setMessage(
-        "Passwort wurde zurückgesetzt; bestehende Sitzungen wurden beendet.",
+        "Startpasswort gespeichert. Beim nächsten Anmelden muss es geändert werden.",
       );
     } catch (err) {
       setError(
@@ -458,24 +461,30 @@ export function UserAdminPage() {
     }
   }
 
+  const feedback = error || message ? (
+    <div className="account-feedback">
+      {error ? <p className="form-error" role="alert">{error}</p>
+        : <p className="form-success" role="status">{message}</p>}
+    </div>
+  ) : null;
+
   return (
     <PageContainer className={isDesktop ? "desktop-admin" : ""}>
       {isDesktop ? (
         <header className="desktop-core-header">
           <div>
             <p>Administration</p>
-            <h1>Benutzer</h1>
+            <h1>Konten und Passwörter</h1>
             <span>
-              Konten, Rollen, Kassen und historische Archivzugriffe
-              nachvollziehbar verwalten.
+              Jede Person braucht nur ein Konto. Öffne es, um den Anmeldenamen zu prüfen, ein Passwort zu ersetzen oder eine Kasse zu teilen.
             </span>
           </div>
           <button
             className="desktop-primary-action"
-            onClick={() => setIsCreateOpen(true)}
+            onClick={() => { setError(null); setMessage(null); setIsCreateOpen(true); }}
             type="button"
           >
-            <Plus aria-hidden="true" /> Benutzer anlegen
+            <Plus aria-hidden="true" /> Konto anlegen
           </button>
         </header>
       ) : (
@@ -483,9 +492,9 @@ export function UserAdminPage() {
           <PageHeader
             action={
               <button
-                aria-label="Benutzer anlegen"
+                aria-label="Konto anlegen"
                 className="page-action"
-                onClick={() => setIsCreateOpen(true)}
+                onClick={() => { setError(null); setMessage(null); setIsCreateOpen(true); }}
                 type="button"
               >
                 <Plus aria-hidden="true" />
@@ -495,24 +504,14 @@ export function UserAdminPage() {
             backLabel="Einstellungen"
             backTo="/settings"
             eyebrow="Administration"
-            title="Benutzer"
+            title="Konten und Passwörter"
           />
           <p className="section-intro">
-            Konten, Rollen, Kassen und historische Archivzugriffe
-            nachvollziehbar verwalten.
+            Jede Person braucht nur ein Konto. Öffne es, um den Anmeldenamen zu prüfen, ein Passwort zu ersetzen oder eine Kasse zu teilen.
           </p>
         </>
       )}
-      {message ? (
-        <p className="form-success" role="status">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {!isCreateOpen && !selectedUser ? feedback : null}
 
       {isDesktop ? (
         <AppCard className="desktop-admin-table" aria-live="polite">
@@ -528,7 +527,7 @@ export function UserAdminPage() {
                 <UserRound aria-hidden="true" />
               </span>
               <strong>Noch keine Benutzer vorhanden</strong>
-              <p>Lege das erste Konto mit der Aktion „Benutzer anlegen“ an.</p>
+              <p>Lege das erste Konto mit der Aktion „Konto anlegen“ an.</p>
             </div>
           ) : null}
           {!isLoading && users.length > 0 ? (
@@ -561,7 +560,7 @@ export function UserAdminPage() {
                           </span>
                           <span>
                             <strong>{user.display_name}</strong>
-                            <small>@{user.username}</small>
+                            <small>Anmeldename: {user.username}</small>
                           </span>
                         </button>
                       </td>
@@ -569,7 +568,7 @@ export function UserAdminPage() {
                         <span
                           className={`desktop-role-badge${user.role === "admin" ? " desktop-role-badge--admin" : ""}`}
                         >
-                          {user.role === "admin" ? "Administrator" : "Mitglied"}
+                          {user.role === "admin" ? "Administrator" : "Standardkonto"}
                         </span>
                       </td>
                       <td>
@@ -631,10 +630,9 @@ export function UserAdminPage() {
               <span className="admin-list__content">
                 <strong>{user.display_name}</strong>
                 <small>
-                  @{user.username} ·{" "}
-                  {user.role === "admin" ? "Administrator" : "Mitglied"} ·{" "}
-                  {user.cashbook_count ?? 0} Kassen ·{" "}
-                  {user.accessible_period_count ?? 0} Kassenstände
+                  Anmeldename: {user.username} ·{" "}
+                  {user.role === "admin" ? "Administrator" : "Standardkonto"} ·{" "}
+                  {userAccessSummary(user)} · {user.must_change_password ? "Passwortwechsel nötig" : "Eigenes Passwort"}
                 </small>
               </span>
               <span
@@ -651,15 +649,16 @@ export function UserAdminPage() {
         className={
           isDesktop ? "desktop-user-dialog desktop-user-dialog--create" : ""
         }
-        description="Passwörter werden ausschließlich sicher gehasht gespeichert und nie angezeigt."
+        description="Der Benutzername ist der Anmeldename für das Handy. Der Anzeigename steht bei Buchungen. Das Startpasswort braucht mindestens acht Zeichen."
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="Benutzer anlegen"
+        title="Konto anlegen"
       >
         <form
           className={`stack-form${isDesktop ? " desktop-user-create" : ""}`}
           onSubmit={(event) => void handleCreate(event)}
         >
+          {feedback}
           <h3>
             <ShieldCheck aria-hidden="true" /> Konto
           </h3>
@@ -667,6 +666,7 @@ export function UserAdminPage() {
             <label className="form-field">
               <span>Benutzername</span>
               <input
+                autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 value={createForm.username}
                 onChange={(event) =>
                   setCreateForm({ ...createForm, username: event.target.value })
@@ -725,7 +725,7 @@ export function UserAdminPage() {
                   })
                 }
               >
-                <option value="member">Mitglied</option>
+                <option value="member">Standardkonto</option>
                 <option value="admin">Administrator</option>
               </select>
             </label>
@@ -746,6 +746,8 @@ export function UserAdminPage() {
           <h3>
             <WalletCards aria-hidden="true" /> Zugriffsrechte
           </h3>
+          <p className="help-copy">Für gemeinsame Buchungen unten dieselbe Kasse wie auf dem anderen Handy auswählen.</p>
+          {!accessPayload(createAccess).length ? <p className="access-warning">Ohne Freigabe kann sich die Person anmelden, sieht aber keine gemeinsame Kasse.</p> : null}
           <AccessEditor
             draft={createAccess}
             idPrefix="create"
@@ -754,7 +756,7 @@ export function UserAdminPage() {
           />
           <div className="desktop-dialog-actions">
             <button className="primary-action" type="submit">
-              Benutzer anlegen
+              Konto anlegen
             </button>
             <button
               className="secondary-action"
@@ -771,13 +773,15 @@ export function UserAdminPage() {
         className={
           isDesktop ? "desktop-user-dialog desktop-user-dialog--detail" : ""
         }
-        description={selectedUser ? `@${selectedUser.username}` : undefined}
+        description={selectedUser ? `Anmeldename: ${selectedUser.username}` : undefined}
         isOpen={Boolean(selectedUser)}
         onClose={() => setSelectedUserId(null)}
         title={selectedUser?.display_name ?? "Benutzer"}
       >
         {selectedUser ? (
           <div className="user-detail">
+            {feedback}
+            {!isDesktop ? <p className="help-copy">{selectedUser.is_active ? "Aktiv" : "Deaktiviert"} · {selectedUser.must_change_password ? "Passwortwechsel nötig" : "Eigenes Passwort"} · Letzte Anmeldung: {selectedUser.last_login_at ? formatLocalDateTime(selectedUser.last_login_at) : "noch nie"}</p> : null}
             {isDesktop ? (
               <div className="desktop-user-summary" aria-label="Benutzerstatus">
                 <span>
@@ -791,7 +795,7 @@ export function UserAdminPage() {
                   <strong>
                     {selectedUser.role === "admin"
                       ? "Administrator"
-                      : "Mitglied"}
+                      : "Standardkonto"}
                   </strong>
                 </span>
                 <span>
@@ -821,6 +825,7 @@ export function UserAdminPage() {
                 <label className="form-field">
                   <span>Benutzername</span>
                   <input
+                    autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     value={accountForm.username}
                     onChange={(event) =>
                       setAccountForm({
@@ -853,7 +858,7 @@ export function UserAdminPage() {
                       })
                     }
                   >
-                    <option value="member">Mitglied</option>
+                    <option value="member">Standardkonto</option>
                     <option value="admin">Administrator</option>
                   </select>
                 </label>
@@ -884,8 +889,8 @@ export function UserAdminPage() {
                   <KeyRound aria-hidden="true" /> Neues Passwort setzen
                 </h3>
                 <p className="help-copy">
-                  Das bisherige Passwort wird ungültig und alle bestehenden
-                  Sitzungen werden beendet.
+                  Vergib ein Startpasswort mit mindestens acht Zeichen. Alle Geräte werden abgemeldet.
+                  Beim nächsten Anmelden zuerst das Startpasswort eingeben und dann ein eigenes wählen.
                 </p>
                 <label className="form-field">
                   <span>Neues Passwort</span>

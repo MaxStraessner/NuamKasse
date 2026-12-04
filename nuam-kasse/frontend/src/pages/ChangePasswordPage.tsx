@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../app/AuthContext";
@@ -37,12 +38,14 @@ export function ChangePasswordPage() {
         <p className="home-header__eyebrow">Sicherheit</p>
         <h1>Passwort ändern</h1>
         <p className="auth-copy">
-          Lege ein eigenes Passwort fest, bevor du die App weiter nutzt.
+          {auth.user?.must_change_password ? "Gib zuerst das Passwort ein, mit dem du dich gerade angemeldet hast. Wähle danach ein eigenes Passwort." : "Gib zuerst dein bisheriges Passwort ein."} Das neue Passwort braucht mindestens acht Zeichen.
         </p>
 
+        <input type="hidden" autoComplete="username" name="username" value={auth.user?.username ?? ""} />
         <label className="form-field">
           <span>Bisheriges Passwort</span>
           <input
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             autoComplete="current-password"
             type={showPasswords ? "text" : "password"}
             value={currentPassword}
@@ -54,6 +57,7 @@ export function ChangePasswordPage() {
         <label className="form-field">
           <span>Neues Passwort</span>
           <input
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             autoComplete="new-password"
             type={showPasswords ? "text" : "password"}
             value={newPassword}
@@ -65,6 +69,7 @@ export function ChangePasswordPage() {
         <label className="form-field">
           <span>Neues Passwort wiederholen</span>
           <input
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             autoComplete="new-password"
             type={showPasswords ? "text" : "password"}
             value={confirmation}
@@ -74,14 +79,14 @@ export function ChangePasswordPage() {
         </label>
 
         <button className="secondary-action" type="button" onClick={() => setShowPasswords((value) => !value)}>
-          Passwörter {showPasswords ? "ausblenden" : "einblenden"}
+          {showPasswords ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />} Passwörter {showPasswords ? "ausblenden" : "einblenden"}
         </button>
 
         {error ? <p className="form-error" role="alert">{error}</p> : null}
 
         <div className="action-row">
           <button className="primary-action" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Speichern" : "Passwort speichern"}
+            <Check aria-hidden="true" /> {isSubmitting ? "Speichern" : "Passwort speichern"}
           </button>
           <button className="secondary-action" type="button" onClick={() => void auth.logout()}>
             Abmelden

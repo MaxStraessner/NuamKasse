@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Plus, UserRound, UserRoundMinus } from "lucide-react";
 
+import { Link } from "react-router-dom";
+import { useAuth } from "../app/AuthContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { PageContainer } from "../components/PageContainer";
@@ -14,6 +16,7 @@ import {
 import type { CashbookMemberCandidate, CashbookMembership } from "../types/cashbook";
 
 export function CashbookMembersPage() {
+  const { user } = useAuth();
   const [members, setMembers] = useState<CashbookMembership[]>([]);
   const [candidates, setCandidates] = useState<CashbookMemberCandidate[]>([]);
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
@@ -35,7 +38,7 @@ export function CashbookMembersPage() {
       setCandidates(nextCandidates);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Mitglieder konnten nicht geladen werden.");
+      setError(err instanceof Error ? err.message : "Freigaben konnten nicht geladen werden.");
     } finally {
       setIsLoading(false);
     }
@@ -51,12 +54,12 @@ export function CashbookMembersPage() {
     setError(null);
     try {
       await addCashbookMember(Number(selectedCandidateId));
-      setMessage("Mitglied wurde der gemeinsamen Kasse zugeordnet.");
+      setMessage("Kasse geteilt. Auf dem anderen Handy die App neu laden und dieselbe Kasse auswählen.");
       setSelectedCandidateId("");
       setIsAddOpen(false);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Mitglied konnte nicht hinzugefügt werden.");
+      setError(err instanceof Error ? err.message : "Freigabe fehlgeschlagen.");
     } finally {
       setIsSaving(false);
     }
@@ -68,11 +71,11 @@ export function CashbookMembersPage() {
     setError(null);
     try {
       await removeCashbookMember(removeTarget.user.id);
-      setMessage("Mitglied wurde aus der gemeinsamen Kasse entfernt.");
+      setMessage("Freigabe beendet. Konto und Buchungen bleiben erhalten.");
       setRemoveTarget(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Mitglied konnte nicht entfernt werden.");
+      setError(err instanceof Error ? err.message : "Freigabe konnte nicht beendet werden.");
     } finally {
       setIsSaving(false);
     }
@@ -83,17 +86,18 @@ export function CashbookMembersPage() {
       <PageHeader
         backLabel="Einstellungen"
         backTo="/settings"
-        eyebrow="Gemeinsame Kasse"
-        title="Mitglieder"
+        eyebrow={user?.cashbook_name ?? "Kasse"}
+        title="Kasse teilen"
         action={(
           <button className="page-action" onClick={() => setIsAddOpen(true)} type="button">
             <Plus aria-hidden="true" /><span>Hinzufügen</span>
           </button>
         )}
       />
-      <p className="section-intro">Bestehende Benutzer mit der gemeinsamen Kasse verbinden.</p>
+      <p className="section-intro">Jede Person meldet sich mit ihrem eigenen Konto an. Hier siehst du, wer „{user?.cashbook_name}“ nutzen kann.</p>
+      {user?.role === "admin" ? <Link className="primary-link" to="/settings/users">Konto anlegen oder Passwort ändern</Link> : null}
       {message ? <p className="form-success" role="status">{message}</p> : null}
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error && !isAddOpen && !removeTarget ? <p className="form-error" role="alert">{error}</p> : null}
 
       <AppCard className="admin-list" aria-live="polite">
         {isLoading ? <div className="list-skeleton" aria-label="Mitglieder werden geladen" /> : null}
@@ -102,7 +106,7 @@ export function CashbookMembersPage() {
             <span className="admin-list__icon"><UserRound aria-hidden="true" /></span>
             <span className="admin-list__content">
               <strong>{membership.user.display_name}</strong>
-              <small>@{membership.user.username} · {membership.role === "admin" ? "Administrator" : "Mitglied"}</small>
+              <small>Anmeldename: {membership.user.username} · {!membership.user.is_active ? "Konto deaktiviert" : membership.role === "admin" ? "Verwaltet die Kasse" : "Kann freigegebene Zeiträume nutzen"}</small>
             </span>
             {membership.role === "member" ? (
               <button
@@ -113,44 +117,46 @@ export function CashbookMembersPage() {
               >
                 <UserRoundMinus aria-hidden="true" />
               </button>
-            ) : <span className="status-pill status-pill--active">Verwalter</span>}
+            ) : <span className="status-pill status-pill--active">Verwaltung</span>}
           </div>
         ))}
       </AppCard>
 
       <AppDialog
-        description="Der Benutzer behält seinen eigenen Login und sieht danach dieselbe Kasse."
+        description={`Du gibst „${user?.cashbook_name}“ zum Buchen frei. Das Konto sieht alle bisherigen und künftigen Zeiträume. Für eingeschränkten Zugriff nutze die Kontoverwaltung.`}
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
         preventClose={isSaving}
-        title="Mitglied hinzufügen"
+        title="Kasse freigeben"
       >
         <div className="stack-form">
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
           <label className="form-field">
-            <span>Bestehender Benutzer</span>
+            <span>Vorhandenes Konto</span>
             <select value={selectedCandidateId} onChange={(event) => setSelectedCandidateId(event.target.value)}>
               <option value="">Bitte auswählen</option>
               {candidates.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>{candidate.display_name} (@{candidate.username})</option>
+                <option key={candidate.id} value={candidate.id}>{candidate.display_name} ({candidate.username})</option>
               ))}
             </select>
           </label>
-          {candidates.length === 0 ? <p className="help-copy">Alle aktiven Benutzer sind bereits zugeordnet.</p> : null}
-          <button className="primary-action" disabled={isSaving || !selectedCandidateId} onClick={() => void handleAdd()} type="button">Mitglied hinzufügen</button>
+          {candidates.length === 0 ? <p className="help-copy">Kein weiteres aktives Konto verfügbar. Prüfe in der Kontoverwaltung, ob das Konto angelegt und aktiv ist.</p> : null}
+          <button className="primary-action" disabled={isSaving || !selectedCandidateId} onClick={() => void handleAdd()} type="button">Kasse freigeben</button>
           <button className="secondary-action" disabled={isSaving} onClick={() => setIsAddOpen(false)} type="button">Abbrechen</button>
         </div>
       </AppDialog>
 
       <AppDialog
-        description="Das Benutzerkonto und bisherige Buchungen bleiben vollständig erhalten."
+        description="Das Konto und bisherige Buchungen bleiben vollständig erhalten."
         isOpen={Boolean(removeTarget)}
         onClose={() => setRemoveTarget(null)}
         preventClose={isSaving}
-        title="Mitglied entfernen?"
+        title="Freigabe beenden?"
       >
         <div className="stack-form">
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
           <p>{removeTarget?.user.display_name} verliert den Zugriff auf diese Kasse.</p>
-          <button className="primary-action category-danger-action" disabled={isSaving} onClick={() => void handleRemove()} type="button">Mitglied entfernen</button>
+          <button className="primary-action category-danger-action" disabled={isSaving} onClick={() => void handleRemove()} type="button">Freigabe beenden</button>
           <button className="secondary-action" disabled={isSaving} onClick={() => setRemoveTarget(null)} type="button">Abbrechen</button>
         </div>
       </AppDialog>

@@ -16,7 +16,7 @@ export function CategoryVisual({
   className = "",
 }: CategoryVisualProps) {
   const [hasImageError, setHasImageError] = useState(false);
-  const Icon = getCategoryIcon(icon);
+  const Icon = getCategoryIcon(icon, name);
   const shouldShowImage = Boolean(imageUrl) && !hasImageError;
 
   useEffect(() => {

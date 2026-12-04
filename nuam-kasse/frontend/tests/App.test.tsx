@@ -314,6 +314,7 @@ function healthResponse() {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -364,7 +365,73 @@ describe("App authentication", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
 
     expect(await screen.findByText("Hallo, Nuam")).toBeInTheDocument();
-    expect(screen.getByText("Aktuelle Kasse")).toBeInTheDocument();
+    expect(screen.getByLabelText("Kasse wechseln")).toBeInTheDocument();
+  });
+
+  test("ignores the old device-wide book and recovers a revoked preference", async () => {
+    window.localStorage.setItem("nuam-kasse-active-cashbook", "72");
+    window.localStorage.setItem(`nuam-kasse-active-cashbook:${memberUser.id}`, "19");
+    const requested: (string | null)[] = [];
+    let categoryBook: string | null = null;
+    mockFetch((url, options) => {
+      const id = new Headers(options?.headers).get("X-Cashbook-ID");
+      if (url.endsWith("/auth/me")) {
+        requested.push(id);
+        return jsonResponse(id ? { ...memberUser, cashbook_id: null } : memberUser);
+      }
+      if (url.endsWith("/categories")) {
+        categoryBook = id;
+        return jsonResponse([essenCategory]);
+      }
+      return jsonResponse({});
+    });
+    render(<App />);
+    await waitFor(() => expect(categoryBook).toBe(String(memberUser.cashbook_id)));
+    expect(requested).toEqual([null, "19"]);
+    expect(window.localStorage.getItem(`nuam-kasse-active-cashbook:${memberUser.id}`)).toBe("1");
+  });
+
+  test("restores only the signed-in account's own book and pins subsequent requests", async () => {
+    window.localStorage.setItem("nuam-kasse-active-cashbook:1", "22");
+    window.localStorage.setItem("nuam-kasse-active-cashbook:2", "8");
+    let categoryBook: string | null = null;
+    mockFetch((url, options) => {
+      const id = new Headers(options?.headers).get("X-Cashbook-ID");
+      if (url.endsWith("/auth/me")) return jsonResponse(id === "8"
+        ? { ...memberUser, cashbook_id: 8, cashbook_name: "Familie" } : memberUser);
+      if (url.endsWith("/categories")) {
+        categoryBook = id;
+        return jsonResponse([]);
+      }
+      return jsonResponse({});
+    });
+    render(<App />);
+    expect(await screen.findByLabelText("Kasse wechseln")).toHaveTextContent("Familie");
+    await waitFor(() => expect(categoryBook).toBe("8"));
+    expect(window.localStorage.getItem("nuam-kasse-active-cashbook:1")).toBe("22");
+  });
+
+  test("returns to login when an open phone loses its session", async () => {
+    let expired = false;
+    mockFetch((url) => {
+      if (url.endsWith("/auth/me") && !expired) return jsonResponse(memberUser);
+      if (url.endsWith("/categories")) {
+        expired = true;
+        return jsonResponse({ detail: "Anmeldung erforderlich" }, 401);
+      }
+      if (url.endsWith("/auth/me")) return jsonResponse({}, 401);
+      return jsonResponse({});
+    });
+    render(<App />);
+    expect(await screen.findByLabelText("Benutzername")).toHaveAttribute("autocapitalize", "none");
+    expect(screen.getByLabelText("Passwort")).toHaveAttribute("autocomplete", "current-password");
+  });
+
+  test("shows a missing share separately from login failure", async () => {
+    mockFetch(() => jsonResponse({ ...memberUser, cashbook_id: null, cashbook_name: null }));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: /Angemeldet, aber noch keine Kasse/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Neu laden" })).toBeVisible();
   });
 
   test("shows an error for invalid login", async () => {
@@ -458,9 +525,9 @@ describe("App authentication", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("link", { name: /^Einstellungen$/i }));
-    fireEvent.click(await screen.findByRole("link", { name: /Benutzer.*Konten/i }));
-    expect(await screen.findByRole("heading", { name: "Benutzer" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Benutzer anlegen" }));
+    fireEvent.click(await screen.findByRole("link", { name: /Konten und Passwörter/i }));
+    expect(await screen.findByRole("heading", { name: "Konten und Passwörter" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Konto anlegen" }));
     fireEvent.change(screen.getByLabelText("Benutzername"), { target: { value: "nuam" } });
     fireEvent.change(screen.getByLabelText("Anzeigename"), { target: { value: "Nuam" } });
     fireEvent.change(screen.getByLabelText("Passwort"), { target: { value: "temp-pass-123" } });
@@ -474,9 +541,9 @@ describe("App authentication", () => {
     fireEvent.change(screen.getByLabelText("Archivzugriff Nuam Kasse"), {
       target: { value: "current_and_future" },
     });
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Benutzer anlegen" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Konto anlegen" }));
 
-    expect(await screen.findByText(/Benutzer wurde.*angelegt/)).toBeInTheDocument();
+    expect(await screen.findByText(/Konto angelegt/)).toBeInTheDocument();
     expect(screen.getByText("Nuam")).toBeInTheDocument();
     expect(submittedBody).toMatchObject({
       cashbook_accesses: [
@@ -503,7 +570,7 @@ describe("App authentication", () => {
       { id: memberUser.id, username: memberUser.username, display_name: memberUser.display_name },
     ];
     mockFetch((url, options) => {
-      if (url.endsWith("/auth/me")) return jsonResponse(adminUser);
+      if (url.endsWith("/auth/me")) return jsonResponse({ ...adminUser, role: "member" });
       if (url.endsWith("/users")) return jsonResponse([]);
       if (url.endsWith("/cashbooks/current/members") && options?.method === "POST") {
         const membership = {
@@ -525,13 +592,13 @@ describe("App authentication", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("link", { name: /^Einstellungen$/i }));
-    fireEvent.click(await screen.findByRole("link", { name: /Mitglieder.*Benutzer/i }));
-    expect(await screen.findByRole("heading", { name: "Mitglieder" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: /Kasse teilen/i }));
+    expect(await screen.findByRole("heading", { name: "Kasse teilen" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
-    fireEvent.change(screen.getByLabelText("Bestehender Benutzer"), { target: { value: String(memberUser.id) } });
-    fireEvent.click(screen.getByRole("button", { name: "Mitglied hinzufügen" }));
+    fireEvent.change(screen.getByLabelText("Vorhandenes Konto"), { target: { value: String(memberUser.id) } });
+    fireEvent.click(screen.getByRole("button", { name: "Kasse freigeben" }));
 
-    expect(await screen.findByText(/Mitglied wurde.*zugeordnet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Kasse geteilt/)).toBeInTheDocument();
     expect(screen.getByText(memberUser.display_name)).toBeInTheDocument();
   });
 
@@ -553,7 +620,7 @@ describe("App authentication", () => {
     expect(screen.queryByText("Administration")).not.toBeInTheDocument();
     expect(screen.queryByText("Kategorien")).not.toBeInTheDocument();
     expect(screen.queryByText("Benutzer")).not.toBeInTheDocument();
-    expect(screen.queryByText("Mitglieder")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kasse teilen")).not.toBeInTheDocument();
     expect(screen.getByText("Kassen verwalten")).toBeInTheDocument();
   });
 
@@ -567,7 +634,7 @@ describe("App authentication", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Einstellungen" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Benutzer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Konten und Passwörter" })).not.toBeInTheDocument();
   });
 
   test("global administrator sees user administration without cashbook admin role", async () => {
@@ -583,8 +650,8 @@ describe("App authentication", () => {
 
     fireEvent.click(await screen.findByRole("link", { name: "Einstellungen" }));
     expect(await screen.findByText("Administration")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: /Benutzer.*Konten/i }));
-    expect(await screen.findByRole("heading", { name: "Benutzer" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: /Konten und Passwörter/i }));
+    expect(await screen.findByRole("heading", { name: "Konten und Passwörter" })).toBeInTheDocument();
   });
 
   test("user with required password change is redirected and can change password", async () => {
@@ -621,7 +688,7 @@ describe("App authentication", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Passwort speichern" }));
 
-    expect(await screen.findByText("Aktuelle Kasse")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Kasse wechseln")).toBeInTheDocument();
   });
 });
 
@@ -1123,7 +1190,7 @@ describe("Expenses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Einen Tag vor" }));
     expect(bookingDateInput.value).toBe(initialBookingDate);
     fireEvent.change(screen.getByLabelText("Betrag"), { target: { value: "250,00" } });
-    expect(screen.getByText("Voraussichtlich verbleibend")).toBeInTheDocument();
+    expect(screen.getByLabelText("Voraussichtlich verbleibend")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Bestätigen" }));
 
     await waitFor(() => expect(screen.getByText(/gespeichert/)).toBeInTheDocument());
@@ -1479,7 +1546,7 @@ describe("Overview", () => {
     expect(screen.getAllByText(/19,600\.00/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/400\.00/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/62\.50/).length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText("Kassenstand")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Buchungszeitraum")).not.toBeInTheDocument();
     expect(screen.queryByText("Mit stornierten")).not.toBeInTheDocument();
     expect(screen.queryByText(/storniert/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Inklusive stornierter")).not.toBeInTheDocument();
@@ -1525,9 +1592,9 @@ describe("Overview", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("link", { name: /Übersicht/i }));
-    expect(await screen.findByLabelText("Kassenstand")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Buchungszeitraum")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Kassenstand"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Buchungszeitraum"), { target: { value: "2" } });
     expect(await screen.findByText("Juni 2026")).toBeInTheDocument();
     expect(screen.getByText("Abgeschlossen")).toBeInTheDocument();
 
@@ -1614,8 +1681,8 @@ describe("Cash periods", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("link", { name: /Start/i }));
-    expect(await screen.findByText("Restbetrag")).toBeInTheDocument();
-    expect(screen.getByText(/Startbetrag: .*20,000\.00/)).toBeInTheDocument();
+    expect(await screen.findByText("Kassenstand")).toBeInTheDocument();
+    expect(screen.getByText(/Zeitraum · Juli 2026/)).toBeInTheDocument();
     expect(screen.getAllByText(/20,000\.00/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Ausgaben")).not.toBeInTheDocument();
     expect(screen.queryByText("Beginn: 1.7.2026")).not.toBeInTheDocument();
@@ -1641,7 +1708,7 @@ describe("Cash periods", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("link", { name: /Start/i }));
-    expect(await screen.findByText("Zurzeit ist kein Betrag hinterlegt.")).toBeInTheDocument();
+    expect(await screen.findByText("Für diese Kasse ist kein Buchungszeitraum geöffnet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Kassenverwaltung öffnen" })).toBeInTheDocument();
   });
 
@@ -1704,11 +1771,11 @@ describe("Cash periods", () => {
 
     const julyCard = screen.getByText("Juli 2026").closest(".app-card");
     expect(julyCard).not.toBeNull();
-    fireEvent.click(within(julyCard as HTMLElement).getByRole("button", { name: "Bearbeiten" }));
-    fireEvent.change(screen.getByLabelText("Bezeichnung"), { target: { value: "Juli korrigiert" } });
+    fireEvent.click(within(julyCard as HTMLElement).getByRole("button", { name: "Zeitraum bearbeiten" }));
+    fireEvent.change(screen.getByLabelText("Name des Buchungszeitraums"), { target: { value: "Juli korrigiert" } });
     fireEvent.change(screen.getByLabelText("Ausgangsbetrag"), { target: { value: "25000.50" } });
-    fireEvent.click(screen.getByRole("button", { name: "Kasse speichern" }));
-    expect(await screen.findByText("Kasse wurde aktualisiert.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zeitraum speichern" }));
+    expect(await screen.findByText("Buchungszeitraum wurde aktualisiert.")).toBeInTheDocument();
     expect(screen.getByText("Juli korrigiert")).toBeInTheDocument();
   });
 
@@ -1781,7 +1848,7 @@ describe("Cash periods", () => {
     window.history.pushState({}, "", "/settings/cash-periods");
     window.dispatchEvent(new PopStateEvent("popstate"));
     fireEvent.click(await screen.findByRole("button", { name: "Kasse schließen" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kasse endgültig schließen" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kasse jetzt schließen" }));
 
     expect(await screen.findByText(/Kasse geschlossen.*Endbestand/)).toBeInTheDocument();
     expect(screen.getByText("Abgeschlossen")).toBeInTheDocument();
@@ -1833,7 +1900,7 @@ describe("Cash periods", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Neu" }));
-    fireEvent.change(await screen.findByLabelText("Bezeichnung"), { target: { value: "August 2026" } });
+    fireEvent.change(await screen.findByLabelText("Name des Buchungszeitraums"), { target: { value: "August 2026" } });
     fireEvent.change(screen.getByLabelText("Ausgangsbetrag"), { target: { value: "21000.00" } });
     fireEvent.change(screen.getByLabelText("Beginn"), { target: { value: "2026-08-01" } });
     fireEvent.change(screen.getByLabelText("Ende optional"), { target: { value: "2026-07-31" } });

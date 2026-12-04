@@ -17,7 +17,7 @@ export function CategoryTypeBadge({ type, compact = false, dotOnly = false }: Ca
       aria-label={`Kategorieart: ${label}`}
       className={`category-type-badge category-type-badge--${type}${compact ? " category-type-badge--compact" : ""}${dotOnly ? " category-type-badge--dot-only" : ""}`}
     >
-      <i aria-hidden="true" />
+      <i aria-hidden="true">{type === "income" ? "+" : "−"}</i>
       {dotOnly ? null : <span>{label}</span>}
     </span>
   );

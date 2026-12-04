@@ -9,6 +9,7 @@ export type Cashbook = {
 
 export type CashbookListItem = Cashbook & {
   role: UserRole;
+  shared_with: string[];
   current_balance: string;
   active_period_id: number | null;
   status: "open" | "archived";

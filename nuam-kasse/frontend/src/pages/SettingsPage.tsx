@@ -133,9 +133,9 @@ export function SettingsPage() {
               </div>
               <div>
                 <strong>{user?.display_name}</strong>
-                <span>@{user?.username}</span>
+                <span>Anmeldename: {user?.username}</span>
                 <small>
-                  {user?.role === "admin" ? "Administrator" : "Mitglied"}
+                  {user?.role === "admin" ? "Administrator" : "Standardkonto"}
                 </small>
               </div>
             </AppCard>
@@ -153,7 +153,7 @@ export function SettingsPage() {
               </a>
               <a href="#cashbook-settings">
                 <WalletCards aria-hidden="true" />
-                Gemeinsame Kasse
+                Meine Kassen
               </a>
               {user?.role === "admin" || user?.cashbook_role === "admin" ? (
                 <a href="#admin-settings">
@@ -213,7 +213,7 @@ export function SettingsPage() {
               aria-labelledby="cashbook-settings"
             >
               <div>
-                <h2 id="cashbook-settings">Gemeinsame Kasse</h2>
+                <h2 id="cashbook-settings">Meine Kassen</h2>
                 <p>Kassen auswählen und ihre Zeiträume aufrufen.</p>
               </div>
               <AppCard className="settings-menu">
@@ -248,17 +248,17 @@ export function SettingsPage() {
                   ) : null}
                   {user?.cashbook_role === "admin" ? (
                     <SettingsLink
-                      description="Bestehende Benutzer der Kasse zuordnen"
+                      description={`Wer nutzt „${user.cashbook_name}“ mit mir?`}
                       icon={UsersRound}
-                      label="Mitglieder"
+                      label="Kasse teilen"
                       to="/settings/members"
                     />
                   ) : null}
                   {user?.role === "admin" ? (
                     <SettingsLink
-                      description="Konten, Rollen, Kassen und Archiv"
+                      description="Anmeldenamen prüfen, Passwort zurücksetzen oder Konto anlegen"
                       icon={UserRoundCog}
-                      label="Benutzer"
+                      label="Konten und Passwörter"
                       to="/settings/users"
                     />
                   ) : null}
@@ -301,8 +301,8 @@ export function SettingsPage() {
         <div>
           <strong>{user?.display_name}</strong>
           <span>
-            @{user?.username} ·{" "}
-            {user?.role === "admin" ? "Administrator" : "Mitglied"}
+            Anmeldename: {user?.username} ·{" "}
+            {user?.role === "admin" ? "Administrator" : "Standardkonto"}
           </span>
         </div>
       </AppCard>
@@ -325,7 +325,7 @@ export function SettingsPage() {
       </section>
 
       <section className="settings-section" aria-labelledby="cashbook-settings">
-        <h2 id="cashbook-settings">Gemeinsame Kasse</h2>
+        <h2 id="cashbook-settings">Meine Kassen</h2>
         <AppCard className="settings-menu">
           <SettingsLink
             description="Aktive, weitere und geschlossene Kassen"
@@ -350,17 +350,17 @@ export function SettingsPage() {
             ) : null}
             {user?.cashbook_role === "admin" ? (
               <SettingsLink
-                description="Bestehende Benutzer der Kasse zuordnen"
+                description={`Wer nutzt „${user.cashbook_name}“ mit mir?`}
                 icon={UsersRound}
-                label="Mitglieder"
+                label="Kasse teilen"
                 to="/settings/members"
               />
             ) : null}
             {user?.role === "admin" ? (
               <SettingsLink
-                description="Konten, Rollen, Kassen und Archiv"
+                description="Anmeldenamen prüfen, Passwort zurücksetzen oder Konto anlegen"
                 icon={UserRoundCog}
-                label="Benutzer"
+                label="Konten und Passwörter"
                 to="/settings/users"
               />
             ) : null}

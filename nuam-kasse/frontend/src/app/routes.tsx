@@ -1,4 +1,5 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { UsersRound } from "lucide-react";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { useAuth } from "./AuthContext";
 
@@ -32,6 +33,20 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
+export function BookHome({ children }: { children: React.ReactNode }) {
+  const { user, refreshUser } = useAuth();
+  if (user?.cashbook_id !== null) return children;
+  return (
+    <main className="unlinked-book app-card">
+      <UsersRound aria-hidden="true" size={48} />
+      <h1>Angemeldet, aber noch keine Kasse</h1>
+      <p>Bitte die Person, die eure Kasse verwaltet, unter „Kasse teilen“ dein Konto „{user.username}“ hinzuzufügen. Danach hier neu laden.</p>
+      <button className="primary-action" onClick={() => void refreshUser()} type="button">Neu laden</button>
+      <Link className="secondary-action" to="/cashbooks">Meine Kassen</Link>
+    </main>
+  );
+}
+
 export function PublicOnlyRoute() {
   const auth = useAuth();
   const location = useLocation();
@@ -46,6 +61,11 @@ export function PublicOnlyRoute() {
   }
 
   return <Outlet />;
+}
+
+export function CashbookAdminRoute() {
+  const { user } = useAuth();
+  return user?.cashbook_role === "admin" ? <Outlet /> : <Navigate to="/settings" replace />;
 }
 
 export function AdminRoute() {

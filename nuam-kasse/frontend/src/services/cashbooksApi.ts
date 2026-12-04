@@ -16,6 +16,10 @@ export function createCashbook(payload: CashbookCreate): Promise<Cashbook> {
   return apiRequest<Cashbook>("/cashbooks", { method: "POST", body: payload });
 }
 
+export function renameCashbook(id: number, name: string): Promise<Cashbook> {
+  return apiRequest<Cashbook>(`/cashbooks/${id}`, { method: "PATCH", body: { name } });
+}
+
 export function closeCashbook(
   cashbookId: number,
   endDate: string,
