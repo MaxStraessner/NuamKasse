@@ -8,6 +8,7 @@ import { useNetworkStatus } from "../app/NetworkStatusContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { BookingDatePicker } from "../components/BookingDatePicker";
+import { CategoryThaiName } from "../components/CategoryThaiName";
 import { CategoryVisual } from "../components/CategoryVisual";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge, categoryTypeLabel } from "../components/CategoryTypeBadge";
@@ -15,6 +16,7 @@ import { PageContainer } from "../components/PageContainer";
 import { ApiError } from "../services/apiClient";
 import { getCurrentCashPeriod, getCurrentCashPeriodSummary } from "../services/cashPeriodsApi";
 import { getCategories } from "../services/categoriesApi";
+import { getThaiCategoryName, matchesCategoryName } from "../services/categoryNames";
 import { buildCategoryTree, getActiveChildren, getCategoryPath } from "../services/categoryTree";
 import { toLocalDateInput } from "../services/dateTime";
 import { createExpense } from "../services/expensesApi";
@@ -69,7 +71,7 @@ export function HomePage() {
   const rootCategories = categoryTree.filter((category) => category.is_active);
   const selectedRootChildren = selectedRootCategory ? getActiveChildren(categories, selectedRootCategory.id) : [];
   const visibleRootChildren = selectedRootChildren.filter((category) =>
-    category.name.toLocaleLowerCase("de-DE").includes(subcategorySearch.trim().toLocaleLowerCase("de-DE")),
+    matchesCategoryName(category, subcategorySearch),
   );
   const selectedParentCategory = selectedCategory?.parent_category_id
     ? categories.find((category) => category.id === selectedCategory.parent_category_id) ?? selectedRootCategory
@@ -291,14 +293,19 @@ export function HomePage() {
               <div>
                 <span>Oberkategorie</span>
                 <strong>{selectedParentCategory.name}</strong>
+                <CategoryThaiName category={selectedParentCategory} />
               </div>
               <div>
                 <span>Unterkategorie</span>
                 <strong>{selectedCategory.name}</strong>
+                <CategoryThaiName category={selectedCategory} />
               </div>
             </div>
           ) : (
-            <strong className="booking-category-single">{selectedCategory.name}</strong>
+            <div className="booking-category-single">
+              <strong>{selectedCategory.name}</strong>
+              <CategoryThaiName category={selectedCategory} />
+            </div>
           )}
           <CategoryTypeBadge type={selectedCategoryType} />
         </div>
@@ -453,7 +460,7 @@ export function HomePage() {
             {selectedRootCategory && !selectedCategory ? (
               <div className="desktop-booking__subcategories">
                 <div className="desktop-panel__heading">
-                  <div><span>Unterkategorie</span><h2>{selectedRootCategory.name}</h2></div>
+                  <div><span>Unterkategorie</span><h2>{selectedRootCategory.name}</h2><CategoryThaiName category={selectedRootCategory} /></div>
                   <button aria-label="Kategorieauswahl schließen" className="desktop-icon-button" onClick={closeSubcategoryView} type="button"><X aria-hidden="true" /></button>
                 </div>
                 {selectedRootChildren.length > 6 ? (
@@ -481,6 +488,11 @@ export function HomePage() {
       </main>
     );
   }
+
+  const bookingPathThai = [selectedParentCategory, selectedCategory]
+    .map((category) => category && getThaiCategoryName(category))
+    .filter(Boolean)
+    .join(" › ");
 
   return (
     <PageContainer>
@@ -563,7 +575,10 @@ export function HomePage() {
       </AppCard>
 
       <AppDialog
-        description={`Wähle den passenden Bereich für deine ${selectedRootCategory?.category_type === "income" ? "Einnahme" : "Ausgabe"}.`}
+        description={<>
+          {selectedRootCategory ? <CategoryThaiName category={selectedRootCategory} /> : null}
+          {`Wähle den passenden Bereich für deine ${selectedRootCategory?.category_type === "income" ? "Einnahme" : "Ausgabe"}.`}
+        </>}
         isOpen={Boolean(selectedRootCategory && !selectedCategory)}
         onClose={closeSubcategoryView}
         title={selectedRootCategory?.name ?? "Unterkategorie wählen"}
@@ -588,7 +603,10 @@ export function HomePage() {
 
       <AppDialog
         className="booking-dialog"
-        description={selectedCategory ? getCategoryPath(categories, selectedCategory) : undefined}
+        description={selectedCategory ? <>
+          {getCategoryPath(categories, selectedCategory)}
+          {bookingPathThai ? <span className="category-name-thai" lang="th">{bookingPathThai}</span> : null}
+        </> : undefined}
         isOpen={Boolean(selectedCategory)}
         onClose={closeExpenseDialog}
         preventClose={isSavingExpense}

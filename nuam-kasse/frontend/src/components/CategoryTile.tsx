@@ -1,4 +1,8 @@
+import { useId } from "react";
+
+import { getThaiCategoryName } from "../services/categoryNames";
 import { isCategoryColorKey } from "../types/category";
+import { CategoryThaiName } from "./CategoryThaiName";
 import { CategoryVisual } from "./CategoryVisual";
 import { CategoryTypeBadge } from "./CategoryTypeBadge";
 import type { CategoryType } from "../types/category";
@@ -6,6 +10,7 @@ import type { CategoryType } from "../types/category";
 type CategoryTileProps = {
   category: {
     name: string;
+    name_thai?: string | null;
     icon_key: string;
     color_key: string;
     image_url?: string | null;
@@ -26,20 +31,28 @@ export function CategoryTile({
   showLabel = true,
   onSelect,
 }: CategoryTileProps) {
+  const thaiNameId = useId();
+  const hasThaiName = showLabel && Boolean(getThaiCategoryName(category));
   const colorKey = isCategoryColorKey(category.color_key) ? category.color_key : "gray";
   const isSelection = variant === "selection" && showLabel;
   const className = `category-tile category-tile--${size}${isSelection ? " category-tile--selection" : ""}${showLabel ? "" : " category-tile--icon-only"}${isDisabled ? " category-tile--disabled" : ""}`;
+  const label = showLabel ? (
+    <span className="category-tile__label">
+      <strong>{category.name}</strong>
+      <CategoryThaiName category={category} id={thaiNameId} />
+    </span>
+  ) : null;
   const content = (
     <>
       <CategoryVisual icon={category.icon_key} imageUrl={category.image_url} name={category.name} />
       {isSelection ? (
         <span className="category-tile__overlay">
-          <strong>{category.name}</strong>
+          {label}
           {category.category_type ? <CategoryTypeBadge dotOnly type={category.category_type} /> : null}
         </span>
       ) : (
         <>
-          {showLabel ? <strong>{category.name}</strong> : null}
+          {label}
           {showLabel && category.category_type ? <CategoryTypeBadge compact type={category.category_type} /> : null}
         </>
       )}
@@ -49,6 +62,7 @@ export function CategoryTile({
   if (onSelect) {
     return (
       <button
+        aria-describedby={hasThaiName ? thaiNameId : undefined}
         aria-label={`Kategorie ${category.name}`}
         className={className}
         data-category-color={colorKey}
@@ -64,6 +78,7 @@ export function CategoryTile({
 
   return (
     <div
+      aria-describedby={hasThaiName ? thaiNameId : undefined}
       aria-label={`Kategorie ${category.name}`}
       className={className}
       data-category-color={colorKey}

@@ -607,6 +607,7 @@ def test_member_can_copy_shared_cashbook_categories_and_read_inherited_images(
         user_id=source_cashbook.category_owner_user_id,
         name="Lebensmittel",
         name_normalized="lebensmittel",
+        name_thai="อาหารสด",
         icon_key="utensils",
         color_key="orange",
         category_type="expense",
@@ -652,6 +653,7 @@ def test_member_can_copy_shared_cashbook_categories_and_read_inherited_images(
     assert categories.status_code == 200
     inherited = next(item for item in categories.json() if item["name"] == category.name)
     assert inherited["sort_order"] == category.sort_order
+    assert inherited["name_thai"] == "อาหารสด"
     assert inherited["category_type"] == "expense"
     assert inherited["has_custom_image"] is True
     assert inherited["image_url"].startswith(

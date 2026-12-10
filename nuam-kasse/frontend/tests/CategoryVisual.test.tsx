@@ -36,6 +36,8 @@ describe("CategoryTile custom images", () => {
     expect(badge).toHaveClass("category-type-badge--dot-only");
     expect(screen.queryByText("Einnahme")).not.toBeInTheDocument();
     expect(screen.getByText("Gesundheit")).toBeInTheDocument();
+    expect(screen.getByText("สุขภาพ")).toHaveAttribute("lang", "th");
+    expect(screen.getByRole("group", { name: "Kategorie Gesundheit" })).toHaveAccessibleDescription("สุขภาพ");
   });
   test("shows the standard icon when no image is present", () => {
     render(<CategoryTile category={subcategory} />);
@@ -43,6 +45,13 @@ describe("CategoryTile custom images", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Kategorieart: Ausgabe")).toHaveTextContent("−");
     expect(screen.getByLabelText("Kategorie Apotheke")).toHaveAttribute("data-has-custom-image", "false");
+  });
+
+  test("uses a saved Thai name independently of the icon and the default translation", () => {
+    render(<CategoryTile category={{ ...subcategory, name_thai: "ร้านยาประจำ" }} onSelect={() => {}} />);
+
+    expect(screen.getByRole("button", { name: "Kategorie Apotheke" })).toHaveAccessibleDescription("ร้านยาประจำ");
+    expect(screen.queryByText("ร้านขายยา")).not.toBeInTheDocument();
   });
 
   test("shows a custom image for the concrete category", () => {

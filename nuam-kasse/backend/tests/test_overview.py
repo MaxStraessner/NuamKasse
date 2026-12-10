@@ -155,6 +155,7 @@ def test_current_overview_aggregates_active_period_and_hides_voided_for_member(c
         {
             "category_id": food.id,
             "category_name": "Essen",
+            "category_name_thai": None,
             "icon_key": "utensils",
                 "color_key": "orange",
                 "category_type": "expense",
@@ -168,6 +169,7 @@ def test_current_overview_aggregates_active_period_and_hides_voided_for_member(c
         {
             "category_id": bank.id,
             "category_name": "Bank",
+            "category_name_thai": None,
             "icon_key": "landmark",
                 "color_key": "blue",
                 "category_type": "expense",
@@ -223,6 +225,9 @@ def test_overview_aggregates_and_filters_root_category_with_subcategories(client
         color_key="red",
         parent_category_id=health.id,
     )
+    health.name_thai = "ค่ารักษาพยาบาล"
+    pharmacy.name_thai = "ร้านยา"
+    db_session.commit()
     create_expense(
         db_session,
         cash_period_id=cash_period.id,
@@ -250,6 +255,7 @@ def test_overview_aggregates_and_filters_root_category_with_subcategories(client
         {
             "category_id": health.id,
             "category_name": "Gesundheit",
+            "category_name_thai": "ค่ารักษาพยาบาล",
             "icon_key": "heart-pulse",
                 "color_key": "red",
                 "category_type": "expense",
@@ -266,6 +272,7 @@ def test_overview_aggregates_and_filters_root_category_with_subcategories(client
     assert filtered_child.status_code == 200
     assert filtered_child.json()["total"] == 1
     assert filtered_child.json()["items"][0]["id"] == child_expense.id
+    assert filtered_child.json()["items"][0]["category"]["name_thai"] == "ร้านยา"
 
 
 def test_overview_current_requires_login_completed_password_and_active_period(client, db_session):

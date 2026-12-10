@@ -33,6 +33,7 @@ class OverviewSummary(BaseModel):
 class OverviewCategorySummary(BaseModel):
     category_id: int
     category_name: str
+    category_name_thai: str | None = None
     icon_key: str
     color_key: str
     category_type: CategoryType
@@ -67,6 +68,7 @@ class OverviewUserSummary(BaseModel):
 class OverviewExpenseCategory(BaseModel):
     id: int
     name: str
+    name_thai: str | None = None
     icon_key: str
     color_key: str
     parent_category_id: int | None

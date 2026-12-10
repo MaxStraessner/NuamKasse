@@ -1,9 +1,10 @@
-import { ChangeEvent, FormEvent, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, PointerEvent as ReactPointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 
 import { useDisplayMode } from "../app/DisplayModeContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
+import { CategoryThaiName } from "../components/CategoryThaiName";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge } from "../components/CategoryTypeBadge";
 import { getCategoryIcon } from "../components/categoryIconMap";
@@ -19,6 +20,7 @@ import {
   updateCategory,
   uploadCategoryImage,
 } from "../services/categoriesApi";
+import { getThaiCategoryName, matchesCategoryName } from "../services/categoryNames";
 import { buildCategoryTree } from "../services/categoryTree";
 import type {
   Category,
@@ -34,6 +36,7 @@ import {
 
 type CategoryForm = {
   name: string;
+  name_thai: string;
   icon_key: CategoryIconKey;
   color_key: CategoryColorKey;
   parent_category_id: number | null;
@@ -43,6 +46,7 @@ type CategoryForm = {
 
 const emptyForm: CategoryForm = {
   name: "",
+  name_thai: "",
   icon_key: "utensils",
   color_key: "orange",
   parent_category_id: null,
@@ -452,8 +456,10 @@ function CategoryFormDialog({
   onFormChange,
   onSubmit,
 }: CategoryFormDialogProps) {
+  const iconLabelId = useId();
   const previewCategory = {
     name: form.name.trim() || "Neue Kategorie",
+    name_thai: form.name_thai,
     icon_key: form.icon_key,
     color_key: form.color_key,
     image_url: category?.image_url ?? null,
@@ -471,6 +477,17 @@ function CategoryFormDialog({
               required
               value={form.name}
               onChange={(event) => onFormChange({ ...form, name: event.target.value })}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Kategoriename auf Thai (optional)</span>
+            <input
+              lang="th"
+              maxLength={100}
+              placeholder={getThaiCategoryName({ name: form.name })}
+              value={form.name_thai}
+              onChange={(event) => onFormChange({ ...form, name_thai: event.target.value })}
             />
           </label>
 
@@ -534,8 +551,11 @@ function CategoryFormDialog({
                 const iconKey: CategoryIconKey = icon.key;
                 const Icon = getCategoryIcon(iconKey);
                 const selected = form.icon_key === iconKey;
+                const symbolName = { name: icon.label };
+                const thaiNameId = `${iconLabelId}-${iconKey}`;
                 return (
                   <button
+                    aria-describedby={getThaiCategoryName(symbolName) ? thaiNameId : undefined}
                     aria-label={`Symbol ${icon.label}`}
                     aria-pressed={selected}
                     className={`catalog-choice${selected ? " catalog-choice--selected" : ""}`}
@@ -544,7 +564,7 @@ function CategoryFormDialog({
                     type="button"
                   >
                     <Icon aria-hidden="true" />
-                    <span>{icon.label}</span>
+                    <span>{icon.label}<CategoryThaiName category={symbolName} id={thaiNameId} /></span>
                   </button>
                 );
               })}
@@ -672,9 +692,8 @@ export function CategoryAdminPage() {
   const rootCategories = categoryTree;
   const filteredRootCategories = rootCategories.filter((category) => {
     const matchesStatus = statusFilter === "all" || (statusFilter === "active" ? category.is_active : !category.is_active);
-    const query = search.trim().toLocaleLowerCase("de-DE");
-    const matchesSearch = !query || category.name.toLocaleLowerCase("de-DE").includes(query)
-      || category.children.some((child) => child.name.toLocaleLowerCase("de-DE").includes(query));
+    const matchesSearch = matchesCategoryName(category, search)
+      || category.children.some((child) => matchesCategoryName(child, search));
     return matchesStatus && matchesSearch;
   });
   const selectedDesktopRoot = filteredRootCategories.find((category) => category.id === selectedDesktopRootId)
@@ -719,6 +738,7 @@ export function CategoryAdminPage() {
   function startEdit(category: Category) {
     setForm({
       name: category.name,
+      name_thai: category.name_thai ?? "",
       icon_key: isCategoryIconKey(category.icon_key) ? category.icon_key : "circle-ellipsis",
       color_key: isCategoryColorKey(category.color_key) ? category.color_key : "gray",
       parent_category_id: category.parent_category_id,
@@ -746,6 +766,7 @@ export function CategoryAdminPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanName = form.name.trim();
+    const thaiName = form.name_thai.trim() || null;
     setMessage(null);
     setError(null);
 
@@ -763,6 +784,7 @@ export function CategoryAdminPage() {
       if (dialogMode === "edit" && editingCategory) {
         await updateCategory(editingCategory.id, {
           name: cleanName,
+          ...(thaiName !== (editingCategory.name_thai ?? null) ? { name_thai: thaiName } : {}),
           icon_key: form.icon_key,
           color_key: form.color_key,
           parent_category_id: form.parent_category_id,
@@ -773,6 +795,7 @@ export function CategoryAdminPage() {
       } else {
         const created = await createCategory({
           name: cleanName,
+          ...(thaiName ? { name_thai: thaiName } : {}),
           icon_key: form.icon_key,
           color_key: form.color_key,
           parent_category_id: form.parent_category_id,
@@ -972,7 +995,7 @@ export function CategoryAdminPage() {
                   type="button"
                 >
                   <CategoryTile category={category} showLabel={false} />
-                  <span><strong>{category.name}</strong><small>{category.children.length} Unterkategorie{category.children.length === 1 ? "" : "n"}</small></span>
+                  <span><strong>{category.name}</strong><CategoryThaiName category={category} /><small>{category.children.length} Unterkategorie{category.children.length === 1 ? "" : "n"}</small></span>
                   <CategoryTypeBadge compact type={category.category_type} />
                 </button>
               ))}
@@ -987,7 +1010,7 @@ export function CategoryAdminPage() {
               {filteredRootCategories.map((category) => (
                 <button className={selectedDesktopRoot?.id === category.id ? "desktop-category-tree__item desktop-category-tree__item--selected" : "desktop-category-tree__item"} key={category.id} onClick={() => setSelectedDesktopRootId(category.id)} type="button">
                   <CategoryTile category={category} showLabel={false} size="compact" />
-                  <span><strong>{category.name}</strong><small>{category.children.length} untergeordnet</small></span>
+                  <span><strong>{category.name}</strong><CategoryThaiName category={category} /><small>{category.children.length} untergeordnet</small></span>
                   <ChevronRight aria-hidden="true" />
                 </button>
               ))}
@@ -1000,7 +1023,7 @@ export function CategoryAdminPage() {
                 <div className="desktop-category-detail__header">
                   <div className="desktop-category-detail__identity">
                     <CategoryTile category={selectedDesktopRoot} showLabel={false} />
-                    <span><small>Ausgewählte Oberkategorie</small><h2>{selectedDesktopRoot.name}</h2><CategoryTypeBadge type={selectedDesktopRoot.category_type} /></span>
+                    <span><small>Ausgewählte Oberkategorie</small><h2>{selectedDesktopRoot.name}</h2><CategoryThaiName category={selectedDesktopRoot} /><CategoryTypeBadge type={selectedDesktopRoot.category_type} /></span>
                   </div>
                   <span className={`status-pill ${selectedDesktopRoot.is_active ? "status-pill--active" : ""}`}>{selectedDesktopRoot.is_active ? "aktiv" : "inaktiv"}</span>
                 </div>

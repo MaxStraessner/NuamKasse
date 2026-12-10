@@ -49,6 +49,7 @@ export type Category = {
   id: number;
   user_id: number | null;
   name: string;
+  name_thai?: string | null;
   icon_key: CategoryIconKey;
   color_key: CategoryColorKey;
   category_type: CategoryType;
@@ -65,6 +66,7 @@ export type Category = {
 
 export type CategoryCreate = {
   name: string;
+  name_thai?: string | null;
   icon_key: CategoryIconKey;
   color_key: CategoryColorKey;
   category_type?: CategoryType;
@@ -73,6 +75,7 @@ export type CategoryCreate = {
 
 export type CategoryUpdate = Partial<{
   name: string;
+  name_thai: string | null;
   icon_key: CategoryIconKey;
   color_key: CategoryColorKey;
   category_type: CategoryType;

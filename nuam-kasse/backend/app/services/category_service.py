@@ -350,6 +350,7 @@ def stage_category_configuration_from_cashbook(
                 cashbook_id=target_cashbook_id,
                 user_id=target_category_owner_user_id,
                 name=source.name,
+                name_thai=source.name_thai,
                 name_normalized=source.name_normalized,
                 icon_key=source.icon_key,
                 color_key=source.color_key,
@@ -416,6 +417,7 @@ def create_category(
     parent_category_id: int | None = None,
     sort_order: int | None = None,
     category_type: CategoryType = CategoryType.expense,
+    name_thai: str | None = None,
 ) -> Category:
     parent = _validate_parent(
         db,
@@ -441,6 +443,7 @@ def create_category(
     category = Category(
         cashbook_id=cashbook_id,
         name=clean_name,
+        name_thai=(name_thai or "").strip() or None,
         user_id=category_owner_user_id,
         name_normalized=normalized,
         icon_key=clean_icon,
@@ -461,6 +464,7 @@ def update_category(
     category: Category,
     *,
     name: str | None = None,
+    name_thai: str | None | object = _UNSET,
     icon_key: str | None = None,
     color_key: str | None = None,
     parent_category_id: int | None | object = _UNSET,
@@ -503,6 +507,9 @@ def update_category(
         )
         category.name = clean_name
         category.name_normalized = normalized
+
+    if name_thai is not _UNSET:
+        category.name_thai = (name_thai.strip() or None) if isinstance(name_thai, str) else None
 
     if icon_key is not None:
         category.icon_key = _validate_icon(icon_key)

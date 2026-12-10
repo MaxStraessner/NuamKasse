@@ -4,6 +4,7 @@ import type { CategoryColorKey, CategoryIconKey, CategoryType } from "./category
 export type ExpenseCategory = {
   id: number;
   name: string;
+  name_thai?: string | null;
   icon_key: CategoryIconKey;
   color_key: CategoryColorKey;
   parent_category_id: number | null;
