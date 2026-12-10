@@ -42,10 +42,14 @@ export function getActiveChildren(categories: Category[], parentId: number): Cat
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name) || a.id - b.id);
 }
 
-export function getCategoryPath(categories: Category[], category: Category): string {
+export function getCategoryPath(
+  categories: Category[],
+  category: Category,
+  formatName: (category: Category) => string = (item) => item.name,
+): string {
   if (isRootCategory(category)) {
-    return category.name;
+    return formatName(category);
   }
   const parent = categories.find((item) => item.id === category.parent_category_id);
-  return parent ? `${parent.name} > ${category.name}` : category.name;
+  return parent ? `${formatName(parent)} > ${formatName(category)}` : formatName(category);
 }

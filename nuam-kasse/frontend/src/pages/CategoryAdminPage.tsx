@@ -1,10 +1,11 @@
 import { ChangeEvent, FormEvent, PointerEvent as ReactPointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 
+import { useCategoryNameDisplay } from "../app/CategoryNameDisplayContext";
 import { useDisplayMode } from "../app/DisplayModeContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
-import { CategoryThaiName } from "../components/CategoryThaiName";
+import { CategoryNameLabels } from "../components/CategoryNameLabels";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge } from "../components/CategoryTypeBadge";
 import { getCategoryIcon } from "../components/categoryIconMap";
@@ -20,7 +21,7 @@ import {
   updateCategory,
   uploadCategoryImage,
 } from "../services/categoriesApi";
-import { getThaiCategoryName, matchesCategoryName } from "../services/categoryNames";
+import { formatCategoryChoice, getThaiCategoryName, getVisibleCategoryNames, matchesCategoryName } from "../services/categoryNames";
 import { buildCategoryTree } from "../services/categoryTree";
 import type {
   Category,
@@ -456,6 +457,7 @@ function CategoryFormDialog({
   onFormChange,
   onSubmit,
 }: CategoryFormDialogProps) {
+  const { visibility } = useCategoryNameDisplay();
   const iconLabelId = useId();
   const previewCategory = {
     name: form.name.trim() || "Neue Kategorie",
@@ -468,7 +470,7 @@ function CategoryFormDialog({
   const title = mode === "edit" ? "Kategorie bearbeiten" : "Neue Kategorie";
 
   return (
-    <AppDialog className="category-dialog" description={mode === "edit" ? category?.name : "Stammdaten und Darstellung festlegen"} isOpen onClose={onCancel} preventClose={isSaving} title={title}>
+    <AppDialog className="category-dialog" description={category ? formatCategoryChoice(category, visibility) : "Stammdaten und Darstellung festlegen"} isOpen onClose={onCancel} preventClose={isSaving} title={title}>
         <form className="stack-form" onSubmit={(event) => onSubmit(event)}>
           <label className="form-field">
             <span>Kategoriename</span>
@@ -510,7 +512,7 @@ function CategoryFormDialog({
                 .filter((rootCategory) => rootCategory.id !== category?.id)
                 .map((rootCategory) => (
                   <option key={rootCategory.id} value={rootCategory.id}>
-                    Unterkategorie von {rootCategory.name}
+                    Unterkategorie von {formatCategoryChoice(rootCategory, visibility)}
                   </option>
                 ))}
             </select>
@@ -551,12 +553,12 @@ function CategoryFormDialog({
                 const iconKey: CategoryIconKey = icon.key;
                 const Icon = getCategoryIcon(iconKey);
                 const selected = form.icon_key === iconKey;
-                const symbolName = { name: icon.label };
-                const thaiNameId = `${iconLabelId}-${iconKey}`;
+                const names = getVisibleCategoryNames({ name: icon.label }, visibility);
+                const thaiNameId = names.german && names.thai ? `${iconLabelId}-${iconKey}` : undefined;
                 return (
                   <button
-                    aria-describedby={getThaiCategoryName(symbolName) ? thaiNameId : undefined}
-                    aria-label={`Symbol ${icon.label}`}
+                    aria-describedby={thaiNameId}
+                    aria-label={`Symbol ${names.german ?? names.thai ?? icon.label}`}
                     aria-pressed={selected}
                     className={`catalog-choice${selected ? " catalog-choice--selected" : ""}`}
                     key={iconKey}
@@ -564,7 +566,7 @@ function CategoryFormDialog({
                     type="button"
                   >
                     <Icon aria-hidden="true" />
-                    <span>{icon.label}<CategoryThaiName category={symbolName} id={thaiNameId} /></span>
+                    {names.german || names.thai ? <span><CategoryNameLabels {...names} thaiId={thaiNameId} /></span> : null}
                   </button>
                 );
               })}
@@ -646,10 +648,12 @@ function ConfirmDeleteDialog({
   onCancel,
   onConfirm,
 }: ConfirmDeleteDialogProps) {
+  const { visibility } = useCategoryNameDisplay();
+  const categoryName = formatCategoryChoice(category, visibility);
   return (
-    <AppDialog className="category-confirm-dialog" description={category.name} isOpen onClose={onCancel} preventClose={isDeleting} title="Kategorie löschen?">
+    <AppDialog className="category-confirm-dialog" description={categoryName} isOpen onClose={onCancel} preventClose={isDeleting} title="Kategorie löschen?">
         <p className="category-confirm-dialog__copy">
-          Die Kategorie „{category.name}“ wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.
+          Die Kategorie „{categoryName}“ wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.
         </p>
         <p className="category-confirm-dialog__copy">
           {subcategoryCount > 0
@@ -670,6 +674,7 @@ function ConfirmDeleteDialog({
 
 export function CategoryAdminPage() {
   const { resolvedMode } = useDisplayMode();
+  const { visibility } = useCategoryNameDisplay();
   const [categories, setCategories] = useState<Category[]>([]);
   const [catalog, setCatalog] = useState<CategoryCatalog>({ icons: [], colors: [] });
   const [form, setForm] = useState<CategoryForm>(emptyForm);
@@ -699,6 +704,7 @@ export function CategoryAdminPage() {
   const selectedDesktopRoot = filteredRootCategories.find((category) => category.id === selectedDesktopRootId)
     ?? filteredRootCategories[0]
     ?? null;
+  const selectedDesktopNames = selectedDesktopRoot && getVisibleCategoryNames(selectedDesktopRoot, visibility);
 
   async function loadCategories() {
     setIsLoading(true);
@@ -995,7 +1001,7 @@ export function CategoryAdminPage() {
                   type="button"
                 >
                   <CategoryTile category={category} showLabel={false} />
-                  <span><strong>{category.name}</strong><CategoryThaiName category={category} /><small>{category.children.length} Unterkategorie{category.children.length === 1 ? "" : "n"}</small></span>
+                  <span><CategoryNameLabels {...getVisibleCategoryNames(category, visibility)} /><small>{category.children.length} Unterkategorie{category.children.length === 1 ? "" : "n"}</small></span>
                   <CategoryTypeBadge compact type={category.category_type} />
                 </button>
               ))}
@@ -1010,7 +1016,7 @@ export function CategoryAdminPage() {
               {filteredRootCategories.map((category) => (
                 <button className={selectedDesktopRoot?.id === category.id ? "desktop-category-tree__item desktop-category-tree__item--selected" : "desktop-category-tree__item"} key={category.id} onClick={() => setSelectedDesktopRootId(category.id)} type="button">
                   <CategoryTile category={category} showLabel={false} size="compact" />
-                  <span><strong>{category.name}</strong><CategoryThaiName category={category} /><small>{category.children.length} untergeordnet</small></span>
+                  <span><CategoryNameLabels {...getVisibleCategoryNames(category, visibility)} /><small>{category.children.length} untergeordnet</small></span>
                   <ChevronRight aria-hidden="true" />
                 </button>
               ))}
@@ -1023,7 +1029,13 @@ export function CategoryAdminPage() {
                 <div className="desktop-category-detail__header">
                   <div className="desktop-category-detail__identity">
                     <CategoryTile category={selectedDesktopRoot} showLabel={false} />
-                    <span><small>Ausgewählte Oberkategorie</small><h2>{selectedDesktopRoot.name}</h2><CategoryThaiName category={selectedDesktopRoot} /><CategoryTypeBadge type={selectedDesktopRoot.category_type} /></span>
+                    <span>
+                      <small>Ausgewählte Oberkategorie</small>
+                      {selectedDesktopNames && (selectedDesktopNames.german || selectedDesktopNames.thai) ? (
+                        <h2><CategoryNameLabels {...selectedDesktopNames} /></h2>
+                      ) : null}
+                      <CategoryTypeBadge type={selectedDesktopRoot.category_type} />
+                    </span>
                   </div>
                   <span className={`status-pill ${selectedDesktopRoot.is_active ? "status-pill--active" : ""}`}>{selectedDesktopRoot.is_active ? "aktiv" : "inaktiv"}</span>
                 </div>

@@ -11,6 +11,7 @@ export type TimelineBucket = {
 export type CategoryDistributionItem = {
   key: string;
   label: string;
+  thaiLabel?: string | null;
   amountMinor: number;
   bookingCount: number;
 };
@@ -92,6 +93,7 @@ export function buildCategoryDistribution(
     .map((category) => ({
       key: String(category.category_id),
       label: category.category_name,
+      thaiLabel: category.category_name_thai,
       amountMinor: decimalStringToMinorUnits(category.total_amount) ?? 0,
       bookingCount: category.expense_count,
     }))

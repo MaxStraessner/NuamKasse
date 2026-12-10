@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 type AppDialogProps = PropsWithChildren<{
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   footer?: ReactNode;
   isOpen: boolean;

@@ -3,12 +3,13 @@ import { Check, CheckCircle2, CircleAlert, Search, Wallet, X } from "lucide-reac
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../app/AuthContext";
+import { useCategoryNameDisplay } from "../app/CategoryNameDisplayContext";
 import { useDisplayMode } from "../app/DisplayModeContext";
 import { useNetworkStatus } from "../app/NetworkStatusContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { BookingDatePicker } from "../components/BookingDatePicker";
-import { CategoryThaiName } from "../components/CategoryThaiName";
+import { CategoryNameLabels } from "../components/CategoryNameLabels";
 import { CategoryVisual } from "../components/CategoryVisual";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge, categoryTypeLabel } from "../components/CategoryTypeBadge";
@@ -16,7 +17,7 @@ import { PageContainer } from "../components/PageContainer";
 import { ApiError } from "../services/apiClient";
 import { getCurrentCashPeriod, getCurrentCashPeriodSummary } from "../services/cashPeriodsApi";
 import { getCategories } from "../services/categoriesApi";
-import { getThaiCategoryName, matchesCategoryName } from "../services/categoryNames";
+import { getVisibleCategoryNames, matchesCategoryName } from "../services/categoryNames";
 import { buildCategoryTree, getActiveChildren, getCategoryPath } from "../services/categoryTree";
 import { toLocalDateInput } from "../services/dateTime";
 import { createExpense } from "../services/expensesApi";
@@ -36,6 +37,7 @@ function isNoActiveCashPeriod(error: unknown): boolean {
 export function HomePage() {
   const { status: networkStatus } = useNetworkStatus();
   const { user } = useAuth();
+  const { visibility } = useCategoryNameDisplay();
   const { resolvedMode } = useDisplayMode();
   const [cashPeriod, setCashPeriod] = useState<CashPeriod | null>(null);
   const [cashSummary, setCashSummary] = useState<CashPeriodSummary | null>(null);
@@ -76,6 +78,11 @@ export function HomePage() {
   const selectedParentCategory = selectedCategory?.parent_category_id
     ? categories.find((category) => category.id === selectedCategory.parent_category_id) ?? selectedRootCategory
     : null;
+  const selectedRootNames = selectedRootCategory && getVisibleCategoryNames(selectedRootCategory, visibility);
+  const selectedParentNames = selectedParentCategory && getVisibleCategoryNames(selectedParentCategory, visibility);
+  const selectedNames = selectedCategory && getVisibleCategoryNames(selectedCategory, visibility);
+  const bookingPathGerman = [selectedParentNames?.german, selectedNames?.german].filter(Boolean).join(" > ");
+  const bookingPathThai = [selectedParentNames?.thai, selectedNames?.thai].filter(Boolean).join(" › ");
   const selectedCategoryType = selectedParentCategory?.category_type ?? selectedCategory?.category_type ?? "expense";
   const isIncomeBooking = selectedCategoryType === "income";
   const canBookCategory = (category: Category) => canStartBooking
@@ -259,7 +266,7 @@ export function HomePage() {
       setSuccessMessage({
         category: selectedCategory,
         amount: `${isIncomeBooking ? "+" : "−"} ${amount}`,
-        text: `${categoryTypeLabel(response.expense.transaction_type)} über ${amount} für ${getCategoryPath(categories, selectedCategory)} gespeichert.`,
+        text: `${categoryTypeLabel(response.expense.transaction_type)} über ${amount} für ${bookingPathGerman || bookingPathThai || getCategoryPath(categories, selectedCategory)} gespeichert.`,
       });
       setSelectedCategory(null);
       setSelectedRootCategory(null);
@@ -288,25 +295,22 @@ export function HomePage() {
       <form className="booking-form" onSubmit={(event) => void handleCreateExpense(event)}>
         <div className="booking-category-header">
           <CategoryTile category={selectedCategory} showLabel={false} />
-          {selectedParentCategory ? (
-            <div className="booking-category-pair" aria-label={getCategoryPath(categories, selectedCategory)}>
-              <div>
+          {selectedParentNames && (bookingPathGerman || bookingPathThai) ? (
+            <div className="booking-category-pair" aria-label={bookingPathGerman || bookingPathThai}>
+              {selectedParentNames.german || selectedParentNames.thai ? <div>
                 <span>Oberkategorie</span>
-                <strong>{selectedParentCategory.name}</strong>
-                <CategoryThaiName category={selectedParentCategory} />
-              </div>
-              <div>
+                <CategoryNameLabels {...selectedParentNames} />
+              </div> : null}
+              {selectedNames && (selectedNames.german || selectedNames.thai) ? <div>
                 <span>Unterkategorie</span>
-                <strong>{selectedCategory.name}</strong>
-                <CategoryThaiName category={selectedCategory} />
-              </div>
+                <CategoryNameLabels {...selectedNames} />
+              </div> : null}
             </div>
-          ) : (
+          ) : selectedNames && (selectedNames.german || selectedNames.thai) ? (
             <div className="booking-category-single">
-              <strong>{selectedCategory.name}</strong>
-              <CategoryThaiName category={selectedCategory} />
+              <CategoryNameLabels {...selectedNames} />
             </div>
-          )}
+          ) : null}
           <CategoryTypeBadge type={selectedCategoryType} />
         </div>
         <div className="amount-field">
@@ -460,7 +464,10 @@ export function HomePage() {
             {selectedRootCategory && !selectedCategory ? (
               <div className="desktop-booking__subcategories">
                 <div className="desktop-panel__heading">
-                  <div><span>Unterkategorie</span><h2>{selectedRootCategory.name}</h2><CategoryThaiName category={selectedRootCategory} /></div>
+                  <div>
+                    <span>Unterkategorie</span>
+                    <h2>{selectedRootNames?.german || selectedRootNames?.thai ? <CategoryNameLabels {...selectedRootNames} /> : "Unterkategorien"}</h2>
+                  </div>
                   <button aria-label="Kategorieauswahl schließen" className="desktop-icon-button" onClick={closeSubcategoryView} type="button"><X aria-hidden="true" /></button>
                 </div>
                 {selectedRootChildren.length > 6 ? (
@@ -488,11 +495,6 @@ export function HomePage() {
       </main>
     );
   }
-
-  const bookingPathThai = [selectedParentCategory, selectedCategory]
-    .map((category) => category && getThaiCategoryName(category))
-    .filter(Boolean)
-    .join(" › ");
 
   return (
     <PageContainer>
@@ -576,12 +578,12 @@ export function HomePage() {
 
       <AppDialog
         description={<>
-          {selectedRootCategory ? <CategoryThaiName category={selectedRootCategory} /> : null}
+          {selectedRootNames?.german && selectedRootNames.thai ? <CategoryNameLabels thai={selectedRootNames.thai} /> : null}
           {`Wähle den passenden Bereich für deine ${selectedRootCategory?.category_type === "income" ? "Einnahme" : "Ausgabe"}.`}
         </>}
         isOpen={Boolean(selectedRootCategory && !selectedCategory)}
         onClose={closeSubcategoryView}
-        title={selectedRootCategory?.name ?? "Unterkategorie wählen"}
+        title={selectedRootNames?.german ?? (selectedRootNames?.thai ? <span lang="th">{selectedRootNames.thai}</span> : "Unterkategorie wählen")}
       >
         {selectedRootChildren.length > 6 ? (
           <label className="dialog-search">
@@ -603,9 +605,9 @@ export function HomePage() {
 
       <AppDialog
         className="booking-dialog"
-        description={selectedCategory ? <>
-          {getCategoryPath(categories, selectedCategory)}
-          {bookingPathThai ? <span className="category-name-thai" lang="th">{bookingPathThai}</span> : null}
+        description={bookingPathGerman || bookingPathThai ? <>
+          {bookingPathGerman}
+          <CategoryNameLabels thai={bookingPathThai} />
         </> : undefined}
         isOpen={Boolean(selectedCategory)}
         onClose={closeExpenseDialog}
