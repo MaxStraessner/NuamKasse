@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
 import { AuthProvider } from "./app/AuthContext";
+import { CategoryNameDisplayProvider } from "./app/CategoryNameDisplayContext";
 import { DisplayModeProvider } from "./app/DisplayModeContext";
 import { NetworkStatusProvider } from "./app/NetworkStatusContext";
 import { AdminRoute, BookHome, CashbookAdminRoute, ProtectedRoute, PublicOnlyRoute } from "./app/routes";
@@ -99,8 +100,10 @@ export function App() {
     <DisplayModeProvider>
       <AuthProvider>
         <NetworkStatusProvider>
-          <PwaUpdatePrompt />
-          <RouterProvider router={router} />
+          <CategoryNameDisplayProvider>
+            <PwaUpdatePrompt />
+            <RouterProvider router={router} />
+          </CategoryNameDisplayProvider>
         </NetworkStatusProvider>
       </AuthProvider>
     </DisplayModeProvider>

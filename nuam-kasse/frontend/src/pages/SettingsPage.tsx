@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   KeyRound,
+  Languages,
   Layers3,
   LogOut,
   MonitorSmartphone,
@@ -13,6 +14,7 @@ import { Link } from "react-router-dom";
 
 import { APP_VERSION } from "../app/appVersion";
 import { useAuth } from "../app/AuthContext";
+import { useCategoryNameDisplay } from "../app/CategoryNameDisplayContext";
 import {
   useDisplayMode,
   type DisplayPreference,
@@ -48,6 +50,7 @@ function SettingsLink({
 
 export function SettingsPage() {
   const { logout, user } = useAuth();
+  const { visibility, setLanguageVisible } = useCategoryNameDisplay();
   const { isWebAvailable, preference, resolvedMode, setPreference } =
     useDisplayMode();
 
@@ -109,6 +112,28 @@ export function SettingsPage() {
           </select>
         </label>
       )}
+    </AppCard>
+  );
+
+  const categoryLanguageSetting = (
+    <AppCard className="display-setting">
+      <div className="display-setting__copy">
+        <Languages aria-hidden="true" />
+        <span>
+          <strong>Kategorienamen</strong>
+          <small>Sprachen für die Anzeige in diesem Browser</small>
+        </span>
+      </div>
+      <div className="category-language-options" role="group" aria-label="Sprachen für Kategorienamen">
+        <label className="switch-field">
+          <input checked={visibility.german} onChange={(event) => setLanguageVisible("german", event.target.checked)} role="switch" type="checkbox" />
+          <span>Deutsch</span>
+        </label>
+        <label className="switch-field">
+          <input checked={visibility.thai} onChange={(event) => setLanguageVisible("thai", event.target.checked)} role="switch" type="checkbox" />
+          <span>Thai <span lang="th">(ไทย)</span></span>
+        </label>
+      </div>
     </AppCard>
   );
 
@@ -188,6 +213,7 @@ export function SettingsPage() {
                 </p>
               </div>
               {displaySetting}
+              {categoryLanguageSetting}
             </section>
 
             <section
@@ -310,6 +336,7 @@ export function SettingsPage() {
       <section className="settings-section" aria-labelledby="display-settings">
         <h2 id="display-settings">Darstellung</h2>
         {displaySetting}
+        {categoryLanguageSetting}
       </section>
 
       <section className="settings-section" aria-labelledby="security-settings">

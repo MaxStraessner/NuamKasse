@@ -4,7 +4,9 @@ const thaiNames = new Map([
   ["Accessoires", "ของแต่งตัว"],
   ["Apotheke", "ร้านขายยา"],
   ["Arzt", "หมอ"],
+  ["ATM", "ตู้เอทีเอ็ม"],
   ["Ausflüge", "ไปเที่ยว"],
+  ["Ausgehen", "ออกไปเที่ยว"],
   ["Auto", "รถยนต์"],
   ["Autoreparatur", "ค่าซ่อมรถ"],
   ["Autowäsche", "ค่าล้างรถ"],
@@ -13,21 +15,33 @@ const thaiNames = new Map([
   ["Bäckerei", "ร้านเบเกอรี่"],
   ["Bahn", "รถไฟ"],
   ["Bank", "ธนาคาร"],
+  ["Bank Überweisung", "โอนเงินผ่านธนาคาร"],
   ["Bankgebühren", "ค่าธรรมเนียมธนาคาร"],
+  ["Bar Einnahme", "รายรับเงินสด"],
+  ["Bar/Disco", "บาร์/ดิสโก้"],
   ["Bargeld", "เงินสด"],
+  ["Beerdigungen", "งานศพ"],
+  ["Behörden", "หน่วยงานราชการ"],
   ["Betreuung", "ค่าดูแลเด็ก"],
+  ["Bezirksregierung", "หน่วยงานปกครองระดับเขต"],
+  ["Bistro", "ร้านอาหารเล็ก ๆ"],
+  ["Bolt", "โบลต์"],
   ["Brille und Kontaktlinsen", "แว่นตาและคอนแทคเลนส์"],
   ["Bücher", "หนังสือ"],
+  ["Buddha", "พระพุทธเจ้า"],
   ["Bus", "รถโดยสาร"],
   ["Bus und Bahn", "รถโดยสารและรถไฟ"],
   ["Café", "ร้านกาแฟ"],
   ["Cafe", "ร้านกาแฟ"],
   ["Dekoration", "ของตกแต่ง"],
+  ["Deutsche Botschaft", "สถานทูตเยอรมนี"],
+  ["Dokumente", "เอกสาร"],
   ["Drogerie", "ร้านขายของใช้ส่วนตัว"],
   ["Einkauf", "ซื้อของ"],
   ["Einnahmen", "รายรับ"],
   ["Einnahme", "รายรับ"],
   ["Eintritt", "ค่าเข้าชม"],
+  ["Enkel", "หลาน"],
   ["Ernährung", "อาหารและเครื่องดื่ม"],
   ["Essen", "อาหาร"],
   ["Fahrrad", "จักรยาน"],
@@ -47,23 +61,28 @@ const thaiNames = new Map([
   ["Geschenk", "ของขวัญ"],
   ["Geschenke", "ของขวัญ"],
   ["Geschenke und Sonstiges", "ของขวัญและอื่น ๆ"],
+  ["Geschwister", "พี่น้อง"],
   ["Gesundheit", "สุขภาพ"],
   ["Getränke", "เครื่องดื่ม"],
+  ["Grab", "แกร็บ"],
   ["Haushalt", "ของใช้ในบ้าน"],
   ["Haushaltswaren", "ของใช้ในบ้าน"],
   ["Haustier", "สัตว์เลี้ยง"],
   ["Haustiere", "สัตว์เลี้ยง"],
   ["Heizung", "ค่าทำความร้อน"],
   ["Hobby", "งานอดิเรก"],
+  ["Hochzeiten", "งานแต่งงาน"],
   ["Hundeschule", "โรงเรียนฝึกสุนัข"],
   ["Imbiss", "ร้านอาหารจานด่วน"],
   ["Internet", "อินเทอร์เน็ต"],
   ["Kantine", "โรงอาหาร"],
+  ["Kassenstandkorrektur", "ปรับแก้ยอดเงินคงเหลือ"],
   ["Kinder und Familie", "เด็กและครอบครัว"],
   ["Kindergarten", "โรงเรียนอนุบาล"],
   ["Kino", "โรงหนัง"],
   ["Kleidung", "เสื้อผ้า"],
   ["Kleidung und Pflege", "เสื้อผ้าและของใช้ส่วนตัว"],
+  ["Kopien/Paßbilder", "ถ่ายเอกสาร/รูปถ่ายติดบัตร"],
   ["Körperpflege", "การดูแลร่างกาย"],
   ["Kosmetik", "เครื่องสำอาง"],
   ["Krankenhaus", "โรงพยาบาล"],
@@ -83,10 +102,13 @@ const thaiNames = new Map([
   ["Mobilität", "การเดินทาง"],
   ["Möbel", "เฟอร์นิเจอร์"],
   ["Motorrad", "มอเตอร์ไซค์"],
+  ["Motorrad-Versicherung", "ประกันมอเตอร์ไซค์"],
   ["Musik", "ดนตรี"],
+  ["Mutter", "แม่"],
   ["Nebenkosten", "ค่าใช้จ่ายเพิ่มเติมของที่พัก"],
   ["Obst", "ผลไม้"],
   ["Parken", "ค่าจอดรถ"],
+  ["Paß/Personalausweis", "หนังสือเดินทาง/บัตรประชาชน"],
   ["Pflege", "การดูแล"],
   ["Physiotherapie", "กายภาพบำบัด"],
   ["Ratenzahlungen", "ค่าผ่อนชำระ"],
@@ -104,21 +126,29 @@ const thaiNames = new Map([
   ["Schuhe", "รองเท้า"],
   ["Schule", "โรงเรียน"],
   ["Snacks und Süßigkeiten", "ขนมและของหวาน"],
+  ["Sohn", "ลูกชาย"],
   ["Sonstiges", "อื่น ๆ"],
   ["Souvenirs", "ของฝาก"],
+  ["Sparen", "เงินออม"],
   ["Spenden", "เงินบริจาค"],
   ["Spiele", "เกม"],
   ["Spielzeug", "ของเล่น"],
   ["Sport", "กีฬา"],
   ["Steuern", "ภาษี"],
+  ["Streetfood", "อาหารริมทาง"],
   ["Strom", "ค่าไฟ"],
+  ["Super Rich", "ซูเปอร์ริช"],
   ["Supermarkt", "ซูเปอร์มาร์เก็ต"],
+  ["Tabletten", "ยาเม็ด"],
   ["Tanken", "เติมน้ำมัน"],
+  ["Tante Emma Laden", "ร้านขายของชำ"],
   ["Taschengeld", "เงินค่าขนม"],
   ["Taxi", "แท็กซี่"],
   ["Telefon", "โทรศัพท์"],
   ["Therapie", "การบำบัด"],
   ["Tierarzt", "สัตวแพทย์"],
+  ["Tochter", "ลูกสาว"],
+  ["TukTuk", "รถตุ๊กตุ๊ก"],
   ["Unbekannte Ausgabe", "รายจ่ายที่ไม่ทราบรายการ"],
   ["Unterkunft", "ที่พัก"],
   ["Unterstützung Familie", "เงินช่วยเหลือครอบครัว"],
@@ -127,20 +157,41 @@ const thaiNames = new Map([
   ["Verpflegung", "ค่าอาหาร"],
   ["Versicherung", "ประกัน"],
   ["Versicherungen", "ประกัน"],
+  ["VFS Global Visa", "วีซ่าผ่านวีเอฟเอส โกลบอล"],
   ["Wasser", "ค่าน้ำ"],
+  ["Western Union", "เวสเทิร์น ยูเนี่ยน"],
   ["Wohnen", "ที่อยู่อาศัย"],
   ["Zahnarzt", "ทันตแพทย์"],
+  ["Zimmer", "ห้องพัก"],
   ["Zubehör", "อุปกรณ์เสริม"],
 ].map(([german, thai]) => [normalizeName(german), thai]));
 
-type CategoryName = { name: string; name_thai?: string | null };
+export type CategoryName = { name: string; name_thai?: string | null };
+export type CategoryNameVisibility = { german: boolean; thai: boolean };
 
 function normalizeName(name: string) {
-  return name.trim().normalize("NFC").toLocaleLowerCase("de-DE");
+  return name.trim().normalize("NFC").toLocaleLowerCase("de-DE").replace(/ß/g, "ss");
+}
+
+function isThaiName(name: string) {
+  return /\p{Script=Thai}/u.test(name) && !/\p{Script=Latin}/u.test(name);
 }
 
 export function getThaiCategoryName({ name, name_thai }: CategoryName) {
-  return name_thai?.trim() || thaiNames.get(normalizeName(name));
+  const stored = name_thai?.trim();
+  if (stored) return stored;
+  return isThaiName(name) ? name : thaiNames.get(normalizeName(name));
+}
+
+export function getVisibleCategoryNames(category: CategoryName, visibility: CategoryNameVisibility) {
+  const thai = visibility.thai ? getThaiCategoryName(category) : undefined;
+  const german = visibility.german && !isThaiName(category.name) ? category.name : undefined;
+  return { german, thai };
+}
+
+export function formatCategoryChoice(category: CategoryName, visibility: CategoryNameVisibility) {
+  const { german, thai } = getVisibleCategoryNames(category, visibility);
+  return [german, thai].filter(Boolean).join(" / ") || category.name;
 }
 
 export function matchesCategoryName(category: CategoryName, query: string) {

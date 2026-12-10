@@ -3,11 +3,12 @@ import { SlidersHorizontal } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../app/AuthContext";
+import { useCategoryNameDisplay } from "../app/CategoryNameDisplayContext";
 import { useDisplayMode } from "../app/DisplayModeContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { BookingDatePicker } from "../components/BookingDatePicker";
-import { CategoryThaiName } from "../components/CategoryThaiName";
+import { CategoryNameLabels } from "../components/CategoryNameLabels";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge } from "../components/CategoryTypeBadge";
 import { MetricTile } from "../components/MetricTile";
@@ -16,6 +17,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ApiError } from "../services/apiClient";
 import { listCashPeriods } from "../services/cashPeriodsApi";
 import { getCategories } from "../services/categoriesApi";
+import { formatCategoryChoice, getVisibleCategoryNames } from "../services/categoryNames";
 import { getCategoryPath } from "../services/categoryTree";
 import { formatBookingDate, toLocalDateInput } from "../services/dateTime";
 import { updateExpense, voidExpense } from "../services/expensesApi";
@@ -103,6 +105,7 @@ function formatExpenseCount(count: number): string {
 
 export function OverviewPage() {
   const { user } = useAuth();
+  const { visibility } = useCategoryNameDisplay();
   const { resolvedMode } = useDisplayMode();
   const isAdmin = user?.cashbook_role === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
@@ -400,6 +403,8 @@ export function OverviewPage() {
   const displayedCategories = showAllCategories ? overviewCategories : overviewCategories.slice(0, 5);
   const overviewUsers = Array.isArray(overview?.users) ? overview.users : [];
   const selectedCategory = overviewCategories.find((category) => String(category.category_id) === filters.categoryId);
+  const selectedCategoryNames = selectedCategory && getVisibleCategoryNames(categoryAsTile(selectedCategory), visibility);
+  const selectedCategoryLabel = selectedCategoryNames?.german ?? selectedCategoryNames?.thai;
   const selectedUser = overviewUsers.find((summaryUser) => String(summaryUser.user_id) === filters.userId);
   const hasActiveFilters = Boolean(
     filters.categoryId || filters.userId || filters.datePreset !== "all" || filters.status !== "active" || filters.sort !== "created_at_desc",
@@ -453,9 +458,9 @@ export function OverviewPage() {
               <select onChange={(event) => setEditCategoryId(event.target.value)} required value={editCategoryId}>
                 {editCategoryOptions.length > 0
                   ? editCategoryOptions.map((category) => (
-                    <option key={category.id} value={category.id}>{getCategoryPath(editCategories, category)}</option>
+                    <option key={category.id} value={category.id}>{getCategoryPath(editCategories, category, (item) => formatCategoryChoice(item, visibility))}</option>
                   ))
-                  : <option value={editTarget.category.id}>{editTarget.category.name}</option>}
+                  : <option value={editTarget.category.id}>{formatCategoryChoice(editTarget.category, visibility)}</option>}
               </select>
             </label>
             <div className="booking-date-field">
@@ -530,7 +535,7 @@ export function OverviewPage() {
               </div>
 
               <div className="desktop-bookings__filters" aria-label="Buchungen filtern">
-                <label><span>Kategorie</span><select onChange={(event) => setFilters((current) => ({ ...current, categoryId: event.target.value }))} value={filters.categoryId}><option value="">Alle Kategorien</option>{overviewCategories.map((category) => <option key={category.category_id} value={category.category_id}>{category.category_name}</option>)}</select></label>
+                <label><span>Kategorie</span><select onChange={(event) => setFilters((current) => ({ ...current, categoryId: event.target.value }))} value={filters.categoryId}><option value="">Alle Kategorien</option>{overviewCategories.map((category) => <option key={category.category_id} value={category.category_id}>{formatCategoryChoice(categoryAsTile(category), visibility)}</option>)}</select></label>
                 <label><span>Benutzer</span><select onChange={(event) => setFilters((current) => ({ ...current, userId: event.target.value }))} value={filters.userId}><option value="">Alle Benutzer</option>{overviewUsers.map((summaryUser) => <option key={summaryUser.user_id} value={summaryUser.user_id}>{summaryUser.display_name}</option>)}</select></label>
                 <label><span>Zeitraum</span><select onChange={(event) => setFilters((current) => ({ ...current, datePreset: event.target.value as DatePreset }))} value={filters.datePreset}><option value="all">Gesamter Kassenzeitraum</option><option value="today">Heute</option><option value="last7">Letzte 7 Tage</option><option value="custom">Benutzerdefiniert</option></select></label>
                 {isAdmin ? <label><span>Status</span><select onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value as StatusFilter }))} value={filters.status}><option value="active">Nur gültige</option><option value="all">Mit stornierten</option></select></label> : null}
@@ -555,7 +560,7 @@ export function OverviewPage() {
                       {expensesPage.items.map((expense) => (
                         <tr className={`${expense.transaction_type === "income" ? "desktop-bookings__row--income" : "desktop-bookings__row--expense"}${expense.is_voided ? " desktop-bookings__row--voided" : ""}`} key={expense.id}>
                           <td>{formatBookingDate(expense.booking_date || expense.created_at.slice(0, 10))}</td>
-                          <td><div className="desktop-bookings__category"><CategoryTile category={expense.category} showLabel={false} size="compact" /><span><strong>{expense.category.name}</strong><CategoryThaiName category={expense.category} />{expense.category.parent_category_id ? <small>Unterkategorie</small> : null}</span></div></td>
+                          <td><div className="desktop-bookings__category"><CategoryTile category={expense.category} showLabel={false} size="compact" /><span><CategoryNameLabels {...getVisibleCategoryNames(expense.category, visibility)} />{expense.category.parent_category_id ? <small>Unterkategorie</small> : null}</span></div></td>
                           <td>{expense.note || "—"}{isAdmin && expense.is_voided ? <small>Storniert{expense.voided_by ? ` von ${expense.voided_by.display_name}` : ""}{expense.void_reason ? ` · ${expense.void_reason}` : ""}</small> : null}</td>
                           <td>{expense.created_by.display_name}</td>
                           <td><CategoryTypeBadge compact type={expense.transaction_type} /></td>
@@ -571,7 +576,7 @@ export function OverviewPage() {
             </section>
 
             <AppDialog description="Die Buchung bleibt zur Nachvollziehbarkeit gespeichert und wird aus den Summen entfernt." isOpen={Boolean(voidTarget)} onClose={() => setVoidTarget(null)} preventClose={voidingExpenseId !== null} title="Buchung stornieren?">
-              {voidTarget ? <div className="stack-form"><div className="closing-summary"><strong>{voidTarget.category.name}</strong><span>{formatThaiBaht(voidTarget.amount, voidTarget.currency)}</span></div><button className="primary-action category-danger-action" onClick={() => void handleVoidExpense(voidTarget)} type="button">Buchung stornieren</button><button className="secondary-action" onClick={() => setVoidTarget(null)} type="button">Abbrechen</button></div> : null}
+              {voidTarget ? <div className="stack-form"><div className="closing-summary"><strong>{formatCategoryChoice(voidTarget.category, visibility)}</strong><span>{formatThaiBaht(voidTarget.amount, voidTarget.currency)}</span></div><button className="primary-action category-danger-action" onClick={() => void handleVoidExpense(voidTarget)} type="button">Buchung stornieren</button><button className="secondary-action" onClick={() => setVoidTarget(null)} type="button">Abbrechen</button></div> : null}
             </AppDialog>
             {renderEditDialog()}
           </>
@@ -706,7 +711,7 @@ export function OverviewPage() {
                   >
                     <CategoryTile category={categoryAsTile(category)} showLabel={false} size="compact" />
                     <span className="overview-summary-row__details">
-                      <span>{category.category_name}<CategoryThaiName category={categoryAsTile(category)} /></span>
+                      <span><CategoryNameLabels {...getVisibleCategoryNames(categoryAsTile(category), visibility)} /></span>
                       <strong>{formatThaiBaht(category.total_amount, cashPeriod.currency)}</strong>
                       <CategoryTypeBadge compact type={category.category_type} />
                       <small>{formatExpenseCount(category.expense_count)} · {category.percentage_of_spending} Prozent</small>
@@ -756,7 +761,11 @@ export function OverviewPage() {
             </div>
             {hasActiveFilters ? (
               <div className="filter-chips">
-                {selectedCategory ? <button onClick={() => setFilters((current) => ({ ...current, categoryId: "" }))} type="button">Kategorie: {selectedCategory.category_name}</button> : null}
+                {selectedCategory ? (
+                  <button onClick={() => setFilters((current) => ({ ...current, categoryId: "" }))} type="button">
+                    {selectedCategoryLabel ? `Kategorie: ${selectedCategoryLabel}` : "Kategoriefilter entfernen"}
+                  </button>
+                ) : null}
                 {selectedUser ? <button onClick={() => setFilters((current) => ({ ...current, userId: "" }))} type="button">Benutzer: {selectedUser.display_name}</button> : null}
                 {filters.datePreset !== "all" ? <button onClick={() => setFilters((current) => ({ ...current, datePreset: "all", dateFrom: "", dateTo: "" }))} type="button">Zeitraum</button> : null}
                 {isAdmin && filters.status !== "active" ? <button onClick={() => setFilters((current) => ({ ...current, status: "active" }))} type="button">Stornierte sichtbar</button> : null}
@@ -778,8 +787,7 @@ export function OverviewPage() {
                     <div className={`expense-item${expense.is_voided ? " expense-item--voided" : ""}`} key={expense.id}>
                       <CategoryTile category={expense.category} showLabel={false} size="compact" />
                       <div className="expense-item__body">
-                        <strong>{expense.category.name}</strong>
-                        <CategoryThaiName category={expense.category} />
+                        <CategoryNameLabels {...getVisibleCategoryNames(expense.category, visibility)} />
                         <CategoryTypeBadge compact type={expense.transaction_type} />
                         <span>{expense.created_by.display_name} / {formatBookingDate(expense.booking_date || expense.created_at.slice(0, 10))}</span>
                         {isAdmin && expense.is_voided ? (
@@ -817,7 +825,7 @@ export function OverviewPage() {
             title="Buchungen filtern"
           >
             <div className="overview-filter-sheet">
-              <label><span>Kategorie</span><select onChange={(event) => setFilters((current) => ({ ...current, categoryId: event.target.value }))} value={filters.categoryId}><option value="">Alle Kategorien</option>{overviewCategories.map((category) => <option key={category.category_id} value={category.category_id}>{category.category_name}</option>)}</select></label>
+              <label><span>Kategorie</span><select onChange={(event) => setFilters((current) => ({ ...current, categoryId: event.target.value }))} value={filters.categoryId}><option value="">Alle Kategorien</option>{overviewCategories.map((category) => <option key={category.category_id} value={category.category_id}>{formatCategoryChoice(categoryAsTile(category), visibility)}</option>)}</select></label>
               <label><span>Benutzer</span><select onChange={(event) => setFilters((current) => ({ ...current, userId: event.target.value }))} value={filters.userId}><option value="">Alle Benutzer</option>{overviewUsers.map((summaryUser) => <option key={summaryUser.user_id} value={summaryUser.user_id}>{summaryUser.display_name}</option>)}</select></label>
               <label><span>Zeitraum</span><select onChange={(event) => setFilters((current) => ({ ...current, datePreset: event.target.value as DatePreset }))} value={filters.datePreset}><option value="all">Gesamter Kassenzeitraum</option><option value="today">Heute</option><option value="last7">Letzte 7 Tage</option><option value="custom">Benutzerdefiniert</option></select></label>
               {filters.datePreset === "custom" ? <div className="overview-date-row"><label><span>Von</span><input max={cashPeriod.end_date ?? undefined} min={cashPeriod.start_date} onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))} type="date" value={filters.dateFrom} /></label><label><span>Bis</span><input max={cashPeriod.end_date ?? undefined} min={cashPeriod.start_date} onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))} type="date" value={filters.dateTo} /></label></div> : null}
@@ -828,7 +836,7 @@ export function OverviewPage() {
             </div>
           </AppDialog>
           <AppDialog description="Die Buchung bleibt zur Nachvollziehbarkeit gespeichert und wird aus den Summen entfernt." isOpen={Boolean(voidTarget)} onClose={() => setVoidTarget(null)} preventClose={voidingExpenseId !== null} title="Buchung stornieren?">
-            {voidTarget ? <div className="stack-form"><div className="closing-summary"><strong>{voidTarget.category.name}</strong><span>{formatThaiBaht(voidTarget.amount, voidTarget.currency)}</span></div><button className="primary-action category-danger-action" onClick={() => void handleVoidExpense(voidTarget)} type="button">Buchung stornieren</button><button className="secondary-action" onClick={() => setVoidTarget(null)} type="button">Abbrechen</button></div> : null}
+            {voidTarget ? <div className="stack-form"><div className="closing-summary"><strong>{formatCategoryChoice(voidTarget.category, visibility)}</strong><span>{formatThaiBaht(voidTarget.amount, voidTarget.currency)}</span></div><button className="primary-action category-danger-action" onClick={() => void handleVoidExpense(voidTarget)} type="button">Buchung stornieren</button><button className="secondary-action" onClick={() => setVoidTarget(null)} type="button">Abbrechen</button></div> : null}
           </AppDialog>
           {renderEditDialog()}
         </>

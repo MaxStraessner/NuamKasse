@@ -624,8 +624,64 @@ describe("App authentication", () => {
     expect(screen.getByText("Kassen verwalten")).toBeInTheDocument();
   });
 
+  test("category language switches work independently and keep the booking tile usable", async () => {
+    const daughter = {
+      ...essenCategory,
+      name: "Tochter",
+      image_url: "/api/v1/categories/1/image?v=1",
+    };
+    mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return jsonResponse(memberUser);
+      if (url.endsWith("/categories")) return jsonResponse([daughter]);
+      if (url.endsWith("/cash-periods/current")) return jsonResponse(activeCashPeriod);
+      if (url.endsWith("/cash-periods/current/summary")) return jsonResponse(activeCashSummary);
+      return jsonResponse({});
+    });
+
+    const app = render(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: "Start" }));
+    const bilingualTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
+    expect(within(bilingualTile).getByText("ลูกสาว")).toHaveAttribute("lang", "th");
+
+    fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Deutsch" }));
+    expect(screen.getByRole("switch", { name: /Thai/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("link", { name: "Start" }));
+
+    const thaiTile = await screen.findByRole("button", { name: "Kategorie ลูกสาว" });
+    expect(within(thaiTile).getByText("ลูกสาว")).toBeInTheDocument();
+    expect(within(thaiTile).queryByText("Tochter")).not.toBeInTheDocument();
+
+    app.unmount();
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Kategorie ลูกสาว" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
+    expect(await screen.findByRole("switch", { name: "Deutsch" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("switch", { name: /Thai/ }));
+    fireEvent.click(screen.getByRole("link", { name: "Start" }));
+
+    const pictureTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
+    expect(within(pictureTile).getByRole("img")).toHaveAttribute("src", daughter.image_url);
+    expect(within(pictureTile).queryByText("Tochter")).not.toBeInTheDocument();
+    expect(within(pictureTile).queryByText("ลูกสาว")).not.toBeInTheDocument();
+    fireEvent.click(pictureTile);
+    const bookingDialog = await screen.findByRole("dialog", { name: "Ausgabe eintragen" });
+    expect(within(bookingDialog).queryByText("Tochter")).not.toBeInTheDocument();
+    expect(within(bookingDialog).queryByText("ลูกสาว")).not.toBeInTheDocument();
+    fireEvent.click(within(bookingDialog).getByRole("button", { name: "Dialog schließen" }));
+
+    fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Deutsch" }));
+    fireEvent.click(screen.getByRole("link", { name: "Start" }));
+    const germanTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
+    expect(within(germanTile).getByText("Tochter")).toBeInTheDocument();
+    expect(within(germanTile).queryByText("ลูกสาว")).not.toBeInTheDocument();
+  });
+
   test("member cannot open user administration by direct URL", async () => {
     window.history.pushState({}, "", "/settings/users");
+    window.dispatchEvent(new PopStateEvent("popstate"));
     mockFetch((url) => {
       if (url.endsWith("/auth/me")) return jsonResponse(memberUser);
       return jsonResponse({});
