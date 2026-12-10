@@ -1,3 +1,5 @@
+import type { CategoryNameVisibility } from "../types/category";
+
 // Match the German name independently of the selected icon or uploaded image.
 const thaiNames = new Map([
   ["Abonnements", "ค่าสมัครบริการ"],
@@ -167,7 +169,6 @@ const thaiNames = new Map([
 ].map(([german, thai]) => [normalizeName(german), thai]));
 
 export type CategoryName = { name: string; name_thai?: string | null };
-export type CategoryNameVisibility = { german: boolean; thai: boolean };
 
 function normalizeName(name: string) {
   return name.trim().normalize("NFC").toLocaleLowerCase("de-DE").replace(/ß/g, "ss");

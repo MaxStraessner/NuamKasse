@@ -14,9 +14,11 @@ import {
   fetchCurrentUser,
   login as loginRequest,
   logout as logoutRequest,
+  updateCategoryNameVisibility,
   type ChangePasswordInput,
   type LoginInput,
 } from "../services/authApi";
+import type { CategoryNameVisibility } from "../types/category";
 import type { User } from "../types/user";
 
 type AuthContextValue = {
@@ -29,6 +31,7 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;
   selectCashbook: (cashbookId: number) => Promise<User | null>;
+  setCategoryNameLanguage: (language: keyof CategoryNameVisibility, visible: boolean) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -109,6 +112,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return selected;
   }, [user]);
 
+  const accountId = user?.id;
+  const setCategoryNameLanguage = useCallback(async (language: keyof CategoryNameVisibility, visible: boolean) => {
+    if (!accountId) {
+      throw new Error("Bitte melde dich erneut an.");
+    }
+
+    const visibility = await updateCategoryNameVisibility(accountId, language, visible);
+    setUser((current) => current?.id === accountId ? { ...current, category_name_visibility: visibility } : current);
+  }, [accountId]);
+
   const value = useMemo(
     () => ({
       user,
@@ -120,8 +133,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       logout,
       changePassword,
       selectCashbook,
+      setCategoryNameLanguage,
     }),
-    [changePassword, error, isLoading, login, logout, refreshUser, selectCashbook, user],
+    [changePassword, error, isLoading, login, logout, refreshUser, selectCashbook, setCategoryNameLanguage, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

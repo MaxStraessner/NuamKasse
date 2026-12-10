@@ -1,3 +1,5 @@
+export type CategoryNameVisibility = { german: boolean; thai: boolean };
+
 export const categoryIconKeys = [
   "utensils",
   "shopping-cart",

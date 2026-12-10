@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -39,6 +39,12 @@ class User(Base):
         Boolean,
         nullable=False,
         default=False,
+    )
+    show_german_category_names: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=true()
+    )
+    show_thai_category_names: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=true()
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
