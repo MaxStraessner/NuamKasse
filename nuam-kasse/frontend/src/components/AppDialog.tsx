@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 
 type AppDialogProps = PropsWithChildren<{
   title: string;
-  description?: string;
+  description?: ReactNode;
   footer?: ReactNode;
   isOpen: boolean;
   onClose: () => void;

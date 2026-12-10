@@ -7,6 +7,7 @@ import { useDisplayMode } from "../app/DisplayModeContext";
 import { AppCard } from "../components/AppCard";
 import { AppDialog } from "../components/AppDialog";
 import { BookingDatePicker } from "../components/BookingDatePicker";
+import { CategoryThaiName } from "../components/CategoryThaiName";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge } from "../components/CategoryTypeBadge";
 import { MetricTile } from "../components/MetricTile";
@@ -79,6 +80,7 @@ function isNoActiveCashPeriod(error: unknown): boolean {
 function categoryAsTile(category: CashPeriodOverview["categories"][number]) {
   return {
     name: category.category_name,
+    name_thai: category.category_name_thai,
     icon_key: category.icon_key,
     color_key: category.color_key,
     category_type: category.category_type,
@@ -553,7 +555,7 @@ export function OverviewPage() {
                       {expensesPage.items.map((expense) => (
                         <tr className={`${expense.transaction_type === "income" ? "desktop-bookings__row--income" : "desktop-bookings__row--expense"}${expense.is_voided ? " desktop-bookings__row--voided" : ""}`} key={expense.id}>
                           <td>{formatBookingDate(expense.booking_date || expense.created_at.slice(0, 10))}</td>
-                          <td><div className="desktop-bookings__category"><CategoryTile category={expense.category} showLabel={false} size="compact" /><span><strong>{expense.category.name}</strong>{expense.category.parent_category_id ? <small>Unterkategorie</small> : null}</span></div></td>
+                          <td><div className="desktop-bookings__category"><CategoryTile category={expense.category} showLabel={false} size="compact" /><span><strong>{expense.category.name}</strong><CategoryThaiName category={expense.category} />{expense.category.parent_category_id ? <small>Unterkategorie</small> : null}</span></div></td>
                           <td>{expense.note || "—"}{isAdmin && expense.is_voided ? <small>Storniert{expense.voided_by ? ` von ${expense.voided_by.display_name}` : ""}{expense.void_reason ? ` · ${expense.void_reason}` : ""}</small> : null}</td>
                           <td>{expense.created_by.display_name}</td>
                           <td><CategoryTypeBadge compact type={expense.transaction_type} /></td>
@@ -704,6 +706,7 @@ export function OverviewPage() {
                   >
                     <CategoryTile category={categoryAsTile(category)} showLabel={false} size="compact" />
                     <span className="overview-summary-row__details">
+                      <span>{category.category_name}<CategoryThaiName category={categoryAsTile(category)} /></span>
                       <strong>{formatThaiBaht(category.total_amount, cashPeriod.currency)}</strong>
                       <CategoryTypeBadge compact type={category.category_type} />
                       <small>{formatExpenseCount(category.expense_count)} · {category.percentage_of_spending} Prozent</small>
@@ -776,6 +779,7 @@ export function OverviewPage() {
                       <CategoryTile category={expense.category} showLabel={false} size="compact" />
                       <div className="expense-item__body">
                         <strong>{expense.category.name}</strong>
+                        <CategoryThaiName category={expense.category} />
                         <CategoryTypeBadge compact type={expense.transaction_type} />
                         <span>{expense.created_by.display_name} / {formatBookingDate(expense.booking_date || expense.created_at.slice(0, 10))}</span>
                         {isAdmin && expense.is_voided ? (

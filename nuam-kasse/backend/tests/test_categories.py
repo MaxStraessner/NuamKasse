@@ -211,6 +211,34 @@ def test_admin_can_create_category_with_normalized_unique_name(client, db_sessio
     assert duplicate.status_code == 400
 
 
+def test_admin_can_save_and_clear_thai_category_name(client, db_session):
+    create_test_user(db_session, username="admin", password="admin-pass", role=UserRole.admin)
+    login(client, "admin", "admin-pass")
+    created = client.post(
+        "/api/v1/categories",
+        json={
+            "name": "Einkauf",
+            "name_thai": "  ซื้อของที่ตลาด  ",
+            "icon_key": "shopping-cart",
+            "color_key": "orange",
+        },
+    )
+    assert created.status_code == 201
+    category_id = created.json()["id"]
+    assert created.json()["name_thai"] == "ซื้อของที่ตลาด"
+
+    url = f"/api/v1/categories/{category_id}"
+    renamed = client.patch(url, json={"name": "Markteinkauf"})
+    assert renamed.status_code == 200
+    assert renamed.json()["name_thai"] == "ซื้อของที่ตลาด"
+    assert client.get("/api/v1/categories").json()[0]["name_thai"] == "ซื้อของที่ตลาด"
+
+    cleared = client.patch(url, json={"name_thai": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["name"] == "Markteinkauf"
+    assert cleared.json()["name_thai"] is None
+
+
 def test_category_type_can_be_created_changed_and_is_inherited(client, db_session):
     create_test_user(db_session, username="admin", password="admin-pass", role=UserRole.admin)
     login(client, "admin", "admin-pass")

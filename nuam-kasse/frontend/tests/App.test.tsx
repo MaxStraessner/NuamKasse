@@ -784,6 +784,7 @@ describe("Categories", () => {
           ...bankCategory,
           id: 3,
           name: "Einkauf",
+          name_thai: String(categoryPayload.name_thai),
           icon_key: "shopping-cart",
           color_key: "green",
           sort_order: 2,
@@ -804,6 +805,10 @@ describe("Categories", () => {
     expect(screen.getByRole("dialog", { name: "Neue Kategorie" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kategorieart: Ausgabe" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.change(screen.getByLabelText("Kategoriename"), { target: { value: "Einkauf" } });
+    const thaiInput = screen.getByLabelText("Kategoriename auf Thai (optional)");
+    expect(thaiInput).toHaveAttribute("placeholder", "ซื้อของ");
+    fireEvent.change(thaiInput, { target: { value: "ซื้อของที่ตลาด" } });
+    expect(screen.getByRole("button", { name: "Symbol Einkauf" })).toHaveAccessibleDescription("ซื้อของ");
     fireEvent.click(screen.getByRole("button", { name: "Symbol Einkauf" }));
     fireEvent.click(screen.getByRole("button", { name: "Farbe Grün" }));
     const incomeTypeButton = screen.getByRole("button", { name: "Kategorieart: Einnahme" });
@@ -816,7 +821,8 @@ describe("Categories", () => {
     expect(await screen.findByText("Kategorie wurde angelegt.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Neue Kategorie" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Einkauf").length).toBeGreaterThan(0);
-    expect(categoryPayload).toMatchObject({ category_type: "income" });
+    expect(categoryPayload).toMatchObject({ category_type: "income", name_thai: "ซื้อของที่ตลาด" });
+    expect(screen.getByText("ซื้อของที่ตลาด")).toHaveAttribute("lang", "th");
   });
 
   test("subcategory shows its inherited category type without an independent selector", async () => {

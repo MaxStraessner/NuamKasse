@@ -36,6 +36,7 @@ class Category(Base):
         nullable=True,
     )
     name: Mapped[str] = mapped_column(String(50), nullable=False)
+    name_thai: Mapped[str | None] = mapped_column(String(100), nullable=True)
     name_normalized: Mapped[str] = mapped_column(
         String(50),
         nullable=False,

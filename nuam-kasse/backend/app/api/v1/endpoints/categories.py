@@ -81,6 +81,7 @@ def create_category_endpoint(
         return create_category(
             db,
             name=payload.name,
+            name_thai=payload.name_thai,
             icon_key=payload.icon_key,
             color_key=payload.color_key,
             cashbook_id=access.cashbook.id,

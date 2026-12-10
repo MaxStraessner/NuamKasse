@@ -11,6 +11,7 @@ from app.schemas.cash_period import CashPeriodSummary
 class ExpenseCategoryRead(BaseModel):
     id: int
     name: str
+    name_thai: str | None = None
     icon_key: str
     color_key: str
     parent_category_id: int | None

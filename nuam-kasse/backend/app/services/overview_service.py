@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, case, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.money import format_money
@@ -84,6 +84,7 @@ def get_category_summaries(db: Session, cash_period_id: int) -> list[dict[str, o
     parent_category = aliased(Category)
     root_id = func.coalesce(parent_category.id, Category.id)
     root_name = func.coalesce(parent_category.name, Category.name)
+    root_name_thai = case((parent_category.id.is_not(None), parent_category.name_thai), else_=Category.name_thai)
     root_icon = func.coalesce(parent_category.icon_key, Category.icon_key)
     root_color = func.coalesce(parent_category.color_key, Category.color_key)
     root_image_preview_path = func.coalesce(parent_category.image_preview_path, Category.image_preview_path)
@@ -92,6 +93,7 @@ def get_category_summaries(db: Session, cash_period_id: int) -> list[dict[str, o
         select(
             root_id,
             root_name,
+            root_name_thai,
             root_icon,
             root_color,
             Expense.transaction_type,
@@ -107,13 +109,14 @@ def get_category_summaries(db: Session, cash_period_id: int) -> list[dict[str, o
             Expense.cash_period_id == cash_period_id,
             Expense.is_voided.is_(False),
         )
-        .group_by(root_id, root_name, root_icon, root_color, Expense.transaction_type, root_image_preview_path, root_image_updated_at)
+        .group_by(root_id, root_name, root_name_thai, root_icon, root_color, Expense.transaction_type, root_image_preview_path, root_image_updated_at)
         .order_by(total_amount.desc(), root_name.asc())
     ).all()
     return [
         {
             "category_id": category_id,
             "category_name": name,
+            "category_name_thai": name_thai,
             "icon_key": icon_key,
             "color_key": color_key,
             "category_type": transaction_type,
@@ -126,7 +129,7 @@ def get_category_summaries(db: Session, cash_period_id: int) -> list[dict[str, o
                 total_income if transaction_type == CategoryType.income else total_spending,
             ),
         }
-        for category_id, name, icon_key, color_key, transaction_type, image_preview_path, image_updated_at, expense_count, amount in rows
+        for category_id, name, name_thai, icon_key, color_key, transaction_type, image_preview_path, image_updated_at, expense_count, amount in rows
     ]
 
 

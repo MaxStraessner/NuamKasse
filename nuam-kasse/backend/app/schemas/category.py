@@ -17,6 +17,7 @@ class CategoryCatalogResponse(BaseModel):
 
 class CategoryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=50)
+    name_thai: str | None = Field(default=None, max_length=100)
     icon_key: str = Field(min_length=1, max_length=40)
     color_key: str = Field(min_length=1, max_length=30)
     category_type: CategoryType = CategoryType.expense
@@ -26,6 +27,7 @@ class CategoryCreate(BaseModel):
 
 class CategoryUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=50)
+    name_thai: str | None = Field(default=None, max_length=100)
     icon_key: str | None = Field(default=None, min_length=1, max_length=40)
     color_key: str | None = Field(default=None, min_length=1, max_length=30)
     category_type: CategoryType | None = None
@@ -44,6 +46,7 @@ class CategoryRead(BaseModel):
     id: int
     user_id: int | None
     name: str
+    name_thai: str | None = None
     icon_key: str
     color_key: str
     category_type: CategoryType
