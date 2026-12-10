@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ChevronRight,
   KeyRound,
@@ -22,6 +23,7 @@ import {
 import { AppCard } from "../components/AppCard";
 import { PageContainer } from "../components/PageContainer";
 import { PageHeader } from "../components/PageHeader";
+import type { CategoryNameVisibility } from "../types/category";
 
 type SettingsLinkProps = {
   description: string;
@@ -49,10 +51,24 @@ function SettingsLink({
 }
 
 export function SettingsPage() {
-  const { logout, user } = useAuth();
-  const { visibility, setLanguageVisible } = useCategoryNameDisplay();
+  const { logout, setCategoryNameLanguage, user } = useAuth();
+  const { visibility } = useCategoryNameDisplay();
   const { isWebAvailable, preference, resolvedMode, setPreference } =
     useDisplayMode();
+  const [isSavingLanguages, setIsSavingLanguages] = useState(false);
+  const [languageError, setLanguageError] = useState<string | null>(null);
+
+  async function saveCategoryLanguage(language: keyof CategoryNameVisibility, visible: boolean) {
+    setIsSavingLanguages(true);
+    setLanguageError(null);
+    try {
+      await setCategoryNameLanguage(language, visible);
+    } catch (error) {
+      setLanguageError(error instanceof Error ? error.message : "Die Spracheinstellung konnte nicht gespeichert werden.");
+    } finally {
+      setIsSavingLanguages(false);
+    }
+  }
 
   const displayOptions: Array<{ label: string; value: DisplayPreference }> = [
     { label: "Automatisch", value: "auto" },
@@ -121,18 +137,21 @@ export function SettingsPage() {
         <Languages aria-hidden="true" />
         <span>
           <strong>Kategorienamen</strong>
-          <small>Sprachen für die Anzeige in diesem Browser</small>
+          <small>Für dein Konto auf allen Geräten</small>
         </span>
       </div>
-      <div className="category-language-options" role="group" aria-label="Sprachen für Kategorienamen">
-        <label className="switch-field">
-          <input checked={visibility.german} onChange={(event) => setLanguageVisible("german", event.target.checked)} role="switch" type="checkbox" />
-          <span>Deutsch</span>
-        </label>
-        <label className="switch-field">
-          <input checked={visibility.thai} onChange={(event) => setLanguageVisible("thai", event.target.checked)} role="switch" type="checkbox" />
-          <span>Thai <span lang="th">(ไทย)</span></span>
-        </label>
+      <div>
+        <div className="category-language-options" role="group" aria-label="Sprachen für Kategorienamen" aria-busy={isSavingLanguages}>
+          <label className="switch-field">
+            <input checked={visibility.german} disabled={isSavingLanguages} onChange={(event) => void saveCategoryLanguage("german", event.target.checked)} role="switch" type="checkbox" />
+            <span>Deutsch</span>
+          </label>
+          <label className="switch-field">
+            <input checked={visibility.thai} disabled={isSavingLanguages} onChange={(event) => void saveCategoryLanguage("thai", event.target.checked)} role="switch" type="checkbox" />
+            <span>Thai <span lang="th">(ไทย)</span></span>
+          </label>
+        </div>
+        {languageError ? <p className="form-error" role="alert">{languageError}</p> : null}
       </div>
     </AppCard>
   );

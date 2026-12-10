@@ -1,3 +1,5 @@
+import type { CategoryNameVisibility } from "./category";
+
 export type UserRole = "admin" | "member";
 export type PeriodAccessMode = "all" | "selected" | "current_and_future";
 
@@ -20,6 +22,7 @@ export type User = {
   cashbook_id?: number | null;
   cashbook_name?: string | null;
   cashbook_role?: UserRole | null;
+  category_name_visibility?: CategoryNameVisibility;
   is_active: boolean;
   must_change_password: boolean;
   created_at?: string | null;

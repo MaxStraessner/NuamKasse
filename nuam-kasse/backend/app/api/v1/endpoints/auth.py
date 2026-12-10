@@ -1,15 +1,23 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import (
     get_current_session_and_user,
     require_authenticated_user,
+    require_password_change_completed,
 )
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.user import User
 from app.models.user_session import UserSession
-from app.schemas.auth import AuthUserResponse, ChangePasswordRequest, LoginRequest
+from app.schemas.auth import (
+    AuthUserResponse,
+    CategoryNameVisibility,
+    CategoryNameVisibilityUpdate,
+    ChangePasswordRequest,
+    LoginRequest,
+)
 from app.schemas.user import MessageResponse
 from app.services.auth_service import (
     AuthServiceError,
@@ -29,6 +37,13 @@ def _requested_cashbook_id(request: Request) -> int | None:
     return int(value) if value.isdigit() else None
 
 
+def _category_name_visibility(user: User) -> CategoryNameVisibility:
+    return CategoryNameVisibility(
+        german=user.show_german_category_names,
+        thai=user.show_thai_category_names,
+    )
+
+
 def _auth_user_response(db: Session, user: User, request: Request) -> AuthUserResponse:
     access = get_cashbook_access(db, user, _requested_cashbook_id(request))
     return AuthUserResponse.model_validate(user).model_copy(
@@ -36,6 +51,7 @@ def _auth_user_response(db: Session, user: User, request: Request) -> AuthUserRe
             "cashbook_id": access.cashbook.id if access else None,
             "cashbook_name": access.cashbook.name if access else None,
             "cashbook_role": access.membership.role if access else None,
+            "category_name_visibility": _category_name_visibility(user),
         }
     )
 
@@ -104,6 +120,25 @@ def read_current_user(
     user: User = Depends(require_authenticated_user),
 ) -> AuthUserResponse:
     return _auth_user_response(db, user, request)
+
+
+@router.patch("/me/category-name-visibility", response_model=CategoryNameVisibility)
+def update_category_name_visibility(
+    payload: CategoryNameVisibilityUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_password_change_completed),
+) -> CategoryNameVisibility:
+    if payload.account_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Das angemeldete Konto hat sich geändert. Bitte lade die Seite neu.",
+        )
+
+    column = User.show_german_category_names if payload.language == "german" else User.show_thai_category_names
+    db.execute(update(User).where(User.id == user.id).values({column: payload.visible}))
+    db.commit()
+    db.refresh(user)
+    return _category_name_visibility(user)
 
 
 @router.post("/change-password", response_model=MessageResponse)

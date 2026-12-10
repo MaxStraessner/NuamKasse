@@ -87,6 +87,42 @@ def test_me_requires_valid_session(client, db_session, settings):
     assert response.json()["display_name"] == "Nuam"
 
 
+def test_category_name_visibility_is_saved_for_each_account(client, db_session):
+    member = create_test_user(db_session, username="nuam")
+    admin = create_test_user(db_session, username="papa", role=UserRole.admin)
+    endpoint = "/api/v1/auth/me/category-name-visibility"
+    member_change = {"account_id": member.id, "language": "german", "visible": False}
+    admin_change = {"account_id": admin.id, "language": "thai", "visible": False}
+
+    def sign_in(username):
+        response = client.post("/api/v1/auth/login", json={"username": username, "password": "password-123"})
+        assert response.status_code == 200
+        return response.json()
+
+    assert client.patch(endpoint, json=member_change).status_code == 401
+    member_account = sign_in("nuam")
+    assert member_account["category_name_visibility"] == {"german": True, "thai": True}
+
+    saved = client.patch(endpoint, json=member_change)
+    assert saved.status_code == 200
+    assert saved.json() == {"german": False, "thai": True}
+    assert client.patch(endpoint, json=admin_change).status_code == 409
+    assert client.post("/api/v1/auth/logout").status_code == 200
+
+    admin_account = sign_in("papa")
+    assert admin_account["cashbook_id"] == member_account["cashbook_id"]
+    assert admin_account["category_name_visibility"] == {"german": True, "thai": True}
+    saved = client.patch(endpoint, json=admin_change)
+    assert saved.status_code == 200
+    assert saved.json() == {"german": True, "thai": False}
+    assert client.patch(endpoint, json=member_change).status_code == 409
+    assert client.get("/api/v1/auth/me").json()["category_name_visibility"] == {"german": True, "thai": False}
+
+    assert client.post("/api/v1/auth/logout").status_code == 200
+    assert sign_in("nuam")["category_name_visibility"] == {"german": False, "thai": True}
+    assert client.get("/api/v1/auth/me").json()["category_name_visibility"] == {"german": False, "thai": True}
+
+
 def test_me_rejects_missing_invalid_expired_and_inactive_sessions(client, db_session, settings):
     user = create_test_user(db_session, username="nuam")
     inactive = create_test_user(db_session, username="inactive", is_active=False)

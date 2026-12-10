@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { toLocalDateInput } from "../src/services/dateTime";
 import type { CashPeriod, CashPeriodSummary } from "../src/types/cashPeriod";
+import type { CategoryNameVisibility } from "../src/types/category";
 import type { Expense } from "../src/types/expense";
 import type { CashPeriodOverview, OverviewExpense, PaginatedOverviewExpenses } from "../src/types/overview";
 
@@ -624,27 +625,57 @@ describe("App authentication", () => {
     expect(screen.getByText("Kassen verwalten")).toBeInTheDocument();
   });
 
-  test("category language switches work independently and keep the booking tile usable", async () => {
+  test("category languages follow the signed-in account on the same device", async () => {
     const daughter = {
       ...essenCategory,
       name: "Tochter",
       image_url: "/api/v1/categories/1/image?v=1",
     };
-    mockFetch((url) => {
-      if (url.endsWith("/auth/me")) return jsonResponse(memberUser);
+    let account = memberUser;
+    let failSave = true;
+    const savedLanguages = new Map<number, CategoryNameVisibility>([
+      [memberUser.id, { german: true, thai: true }],
+      [adminUser.id, { german: true, thai: false }],
+    ]);
+    window.localStorage.setItem("nuam-kasse:category-name-languages", '{"german":false,"thai":false}');
+    mockFetch((url, options) => {
+      if (url.endsWith("/auth/me")) {
+        return jsonResponse({ ...account, category_name_visibility: savedLanguages.get(account.id) });
+      }
+      if (url.endsWith("/auth/me/category-name-visibility") && options?.method === "PATCH") {
+        const change = JSON.parse(String(options.body)) as {
+          account_id: number;
+          language: keyof CategoryNameVisibility;
+          visible: boolean;
+        };
+        expect(change.account_id).toBe(account.id);
+        if (failSave) {
+          failSave = false;
+          return jsonResponse({ detail: "Die Spracheinstellung konnte nicht gespeichert werden." }, 503);
+        }
+        const current = savedLanguages.get(account.id)!;
+        const updated = { ...current, [change.language]: change.visible };
+        savedLanguages.set(account.id, updated);
+        return jsonResponse(updated);
+      }
       if (url.endsWith("/categories")) return jsonResponse([daughter]);
       if (url.endsWith("/cash-periods/current")) return jsonResponse(activeCashPeriod);
       if (url.endsWith("/cash-periods/current/summary")) return jsonResponse(activeCashSummary);
       return jsonResponse({});
     });
 
-    const app = render(<App />);
+    let app = render(<App />);
     fireEvent.click(await screen.findByRole("link", { name: "Start" }));
     const bilingualTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
     expect(within(bilingualTile).getByText("ลูกสาว")).toHaveAttribute("lang", "th");
 
     fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
-    fireEvent.click(await screen.findByRole("switch", { name: "Deutsch" }));
+    const germanSwitch = await screen.findByRole("switch", { name: "Deutsch" });
+    fireEvent.click(germanSwitch);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Die Spracheinstellung konnte nicht gespeichert werden.");
+    expect(germanSwitch).toBeChecked();
+    fireEvent.click(germanSwitch);
+    await waitFor(() => expect(germanSwitch).not.toBeChecked());
     expect(screen.getByRole("switch", { name: /Thai/ })).toBeChecked();
     fireEvent.click(screen.getByRole("link", { name: "Start" }));
 
@@ -653,12 +684,15 @@ describe("App authentication", () => {
     expect(within(thaiTile).queryByText("Tochter")).not.toBeInTheDocument();
 
     app.unmount();
-    render(<App />);
+    window.localStorage.clear();
+    app = render(<App />);
     expect(await screen.findByRole("button", { name: "Kategorie ลูกสาว" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
     expect(await screen.findByRole("switch", { name: "Deutsch" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("switch", { name: /Thai/ }));
+    const thaiSwitch = screen.getByRole("switch", { name: /Thai/ });
+    fireEvent.click(thaiSwitch);
+    await waitFor(() => expect(thaiSwitch).not.toBeChecked());
     fireEvent.click(screen.getByRole("link", { name: "Start" }));
 
     const pictureTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
@@ -672,8 +706,14 @@ describe("App authentication", () => {
     fireEvent.click(within(bookingDialog).getByRole("button", { name: "Dialog schließen" }));
 
     fireEvent.click(screen.getByRole("link", { name: "Einstellungen" }));
-    fireEvent.click(await screen.findByRole("switch", { name: "Deutsch" }));
-    fireEvent.click(screen.getByRole("link", { name: "Start" }));
+    const restoreThaiSwitch = await screen.findByRole("switch", { name: /Thai/ });
+    fireEvent.click(restoreThaiSwitch);
+    await waitFor(() => expect(restoreThaiSwitch).toBeChecked());
+    app.unmount();
+
+    account = adminUser;
+    render(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: "Start" }));
     const germanTile = await screen.findByRole("button", { name: "Kategorie Tochter" });
     expect(within(germanTile).getByText("Tochter")).toBeInTheDocument();
     expect(within(germanTile).queryByText("ลูกสาว")).not.toBeInTheDocument();
