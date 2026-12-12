@@ -15,6 +15,22 @@ Jede Person hat ein **Konto** mit eigenem Anmeldenamen und Passwort. Die **Kasse
 
 **Anmeldung am Handy.** Nur über eine vertrauenswürdige HTTPS-Adresse anmelden. Der Benutzername ignoriert Großschreibung und äußere Leerzeichen. Ein vorangestelltes @ aus älteren Ansichten wird akzeptiert, wenn kein Konto genau so heißt. Beim Passwort zählt jedes Zeichen. Bei Bedarf kann die Kontoverwaltung ein Startpasswort setzen. Dadurch werden alle bisherigen Sitzungen dieses Kontos beendet. Beim nächsten Anmelden zuerst das Startpasswort und dann ein eigenes Passwort eingeben. Auf dem persönlichen Handy kann der Passwortmanager die nächste Anmeldung vereinfachen.
 
+## Belegfoto · อัปโหลดรูป
+
+**Bild hochladen** öffnet die Bildauswahl des Geräts. Ein Foto oder einen Screenshot
+einer einzelnen Rechnung in Thai Baht auswählen. Die Kasse schlägt eine Ausgabe mit
+Kategorie, Endbetrag, Belegdatum und Händler als Notiz vor. Fehlt das Datum, ist
+der heutige Geschäftstag vorbelegt. Angaben prüfen und bei Bedarf ändern.
+**Bestätigen** speichert eine Buchung. **Neues Bild** ersetzt den Entwurf.
+
+แตะ **อัปโหลดรูป** เลือกรูปใบเสร็จหนึ่งใบ ตรวจสอบหมวดหมู่ ยอดสุทธิ วันที่ และชื่อร้าน
+แล้วแตะ **ยืนยัน** เพื่อบันทึกรายจ่าย หรือแตะ **รูปใหม่** เพื่อเปลี่ยนรูป
+
+Die App verkleinert das Bild im Browser und sendet es ohne ursprüngliche Dateimetadaten
+mit den verfügbaren Ausgabenkategorien zur Verarbeitung an OpenAI. Die API-Nutzung
+verursacht Kosten. Die Kasse speichert das Bild nicht. Geeignet sind z. B. JPEG und PNG
+bis 25 MB, weitere Formate je nach Browser. PDF-Dateien werden nicht eingelesen.
+
 ## Per Sprache buchen · บันทึกด้วยเสียง
 
 Auf der Startseite das Mikrofon antippen, den Zugriff erlauben und eine Kategorie

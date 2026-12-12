@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { VoiceBooking } from "../src/components/VoiceBooking";
+import { QuickBooking } from "../src/components/QuickBooking";
+import { receiptImage } from "../src/services/receiptImage";
 import { captureVoice } from "../src/services/voiceCapture";
 
 vi.mock("../src/services/voiceCapture", () => ({ captureVoice: vi.fn() }));
+vi.mock("../src/services/receiptImage", () => ({ receiptImage: vi.fn() }));
 vi.mock("../src/app/NetworkStatusContext", () => ({
   useNetworkStatus: () => ({ status: { isOnline: true, isServerReachable: true } }),
 }));
@@ -26,23 +28,28 @@ const taxi = {
   suggested_category_ids: [],
 };
 
-function setup(first = Response.json(taxi)) {
+function setup(first = Response.json(taxi), photo = false) {
   const saved = vi.fn();
   const post = vi.fn();
   let attempts = 0;
   vi.mocked(captureVoice).mockResolvedValue(new Blob(["voice"], { type: "application/octet-stream" }));
+  vi.mocked(receiptImage).mockResolvedValue(new Blob(["photo"], { type: "image/jpeg" }));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
     expect(init.headers).toMatchObject({ "X-Cashbook-ID": "8" });
     if (url.endsWith("/categories")) return Response.json(categories);
-    if (url.endsWith("/voice/draft?period_id=42")) {
+    if (url.endsWith(photo ? "/receipt/draft?period_id=42" : "/voice/draft?period_id=42")) {
       expect(init.body).toBeInstanceOf(Blob);
       return attempts++ === 0 ? first : Response.json(taxi);
     }
     post(url, JSON.parse(String(init.body)));
     return Response.json({ expense: { amount: "500.50" } });
   }));
-  render(<VoiceBooking cashbookId={8} periodId={42} onSaved={saved} />);
-  fireEvent.click(screen.getByRole("button", { name: /Per Sprache buchen/ }));
+  render(<QuickBooking cashbookId={8} periodId={42} onSaved={saved} />);
+  if (photo) {
+    fireEvent.change(screen.getByLabelText("Belegfoto"), { target: { files: [new File(["photo"], "receipt.jpg")] } });
+  } else {
+    fireEvent.click(screen.getByRole("button", { name: "Sprache" }));
+  }
   return { saved, post };
 }
 
@@ -121,5 +128,43 @@ test("unclear speech offers one-tap retry without a booking", async () => {
   expect(screen.queryByRole("button", { name: "Bestätigen" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Neu aufnehmen" }));
   expect(await screen.findByRole("combobox")).toHaveValue("2");
+  expect(post).not.toHaveBeenCalled();
+});
+
+const receipt = {
+  category_id: 2, amount: "250.00", transaction_type: "expense", suggested_category_ids: [],
+  booking_date: "2026-07-14", latest_date: "2026-07-16", note: "Taxi Bangkok",
+};
+
+test("photo opens an editable draft with merchant and date, never books before confirmation", async () => {
+  const { saved, post } = setup(Response.json(receipt), true);
+  expect(await screen.findByLabelText("Händler / Notiz")).toHaveValue("Taxi Bangkok");
+  expect(screen.getByLabelText("Belegdatum")).toHaveValue("2026-07-14");
+  expect(screen.getByLabelText("Betrag")).toHaveValue("250.00");
+  expect(screen.getByRole("combobox")).toHaveValue("2");
+  expect(screen.queryByRole("option", { name: /Gehalt/ })).toBeNull();
+  expect(captureVoice).not.toHaveBeenCalled();
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Belegdatum"), { target: { value: "2026-07-17" } });
+  const confirm = screen.getByRole("button", { name: "Bestätigen" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Belegdatum"), { target: { value: "2026-07-15" } });
+  fireEvent.change(screen.getByLabelText("Händler / Notiz"), { target: { value: "Fahrt" } });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(post).toHaveBeenCalledExactlyOnceWith("/api/v1/expenses", {
+    amount: "250.00", category_id: 2, expected_type: "expense", expected_period_id: 42,
+    booking_date: "2026-07-15", note: "Fahrt",
+  });
+});
+
+test("unreadable photo can be replaced without saving", async () => {
+  const { post } = setup(Response.json({ detail: "Bild unscharf" }, { status: 422 }), true);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Bild unscharf");
+  const picker = vi.spyOn(screen.getByLabelText("Belegfoto"), "click");
+  fireEvent.click(screen.getByRole("button", { name: "Neues Bild" }));
+  expect(picker).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+  expect(screen.getByRole("button", { name: "Bild hochladen" })).toBeEnabled();
   expect(post).not.toHaveBeenCalled();
 });
