@@ -37,6 +37,8 @@ export type Expense = {
 };
 
 export type ExpenseCreate = {
+  expected_period_id?: number;
+  expected_type?: CategoryType;
   category_id: number;
   amount: string;
   note?: string | null;

@@ -36,6 +36,7 @@ type ApiRequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   cashbookId?: number | null;
+  signal?: AbortSignal;
 };
 
 export async function apiRequest<TResponse>(
@@ -45,18 +46,20 @@ export async function apiRequest<TResponse>(
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const body = options.body;
   const isFormData = body instanceof FormData;
-  const requestBody: BodyInit | undefined = isFormData
+  const isBlob = body instanceof Blob;
+  const requestBody: BodyInit | undefined = isFormData || isBlob
     ? body
     : body == null
       ? undefined
       : JSON.stringify(body);
   const response = await fetch(`${apiBaseUrl}${normalizedPath}`, {
     method: options.method ?? "GET",
+    signal: options.signal,
     credentials: "include",
     headers: {
       Accept: "application/json",
       ...cashbookHeader(options.cashbookId),
-      ...(body != null && !isFormData ? { "Content-Type": "application/json" } : {}),
+      ...(body != null && !isFormData && !isBlob ? { "Content-Type": "application/json" } : {}),
     },
     body: requestBody,
   });
