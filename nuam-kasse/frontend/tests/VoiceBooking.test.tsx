@@ -21,16 +21,22 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function setup() {
+const taxi = {
+  transcript: "ค่าแท็กซี่ 250 บาท", category_id: 2, amount: "250.00", transaction_type: "expense",
+  suggested_category_ids: [],
+};
+
+function setup(first = Response.json(taxi)) {
   const saved = vi.fn();
   const post = vi.fn();
+  let attempts = 0;
   vi.mocked(captureVoice).mockResolvedValue(new Blob(["voice"], { type: "application/octet-stream" }));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
     expect(init.headers).toMatchObject({ "X-Cashbook-ID": "8" });
     if (url.endsWith("/categories")) return Response.json(categories);
     if (url.endsWith("/voice/draft?period_id=42")) {
       expect(init.body).toBeInstanceOf(Blob);
-      return Response.json({ transcript: "ค่าแท็กซี่ 250 บาท", category_id: 2, amount: "250.00", transaction_type: "expense" });
+      return attempts++ === 0 ? first : Response.json(taxi);
     }
     post(url, JSON.parse(String(init.body)));
     return Response.json({ expense: { amount: "500.50" } });
@@ -42,7 +48,8 @@ function setup() {
 
 test("Thai draft stays editable and only the confirmed amount and type are booked", async () => {
   const { saved, post } = setup();
-  expect(await screen.findByText("ค่าแท็กซี่ 250 บาท")).toBeInTheDocument();
+  await screen.findByRole("combobox");
+  expect(screen.queryByText(taxi.transcript)).toBeNull();
   expect(screen.getByText(/− Ausgabe/)).toBeInTheDocument();
   expect(screen.getByRole("combobox")).toHaveValue("2");
   expect(screen.getByRole("textbox")).toHaveValue("250.00");
@@ -59,7 +66,7 @@ test("Thai draft stays editable and only the confirmed amount and type are booke
 
 test("cancel discards a proposal", async () => {
   const { post } = setup();
-  await screen.findByText("ค่าแท็กซี่ 250 บาท");
+  await screen.findByRole("combobox");
   fireEvent.click(screen.getByRole("button", { name: /Abbrechen/ }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(post).not.toHaveBeenCalled();
@@ -81,4 +88,38 @@ test("denied permission leaves manual input available", async () => {
   setup();
   expect(await screen.findByRole("alert")).toHaveTextContent("Mikrofonzugriff");
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("missing category keeps the amount and offers unselected matches", async () => {
+  const { post } = setup(Response.json({ ...taxi, category_id: null, transaction_type: null, suggested_category_ids: [2, 3] }));
+  expect(await screen.findByRole("combobox")).toHaveValue("");
+  expect(screen.getByRole("textbox")).toHaveValue("250.00");
+  const confirm = screen.getByRole("button", { name: "Bestätigen" });
+  expect(confirm).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /Taxi/ }));
+  expect(confirm).toBeEnabled();
+  expect(screen.getByRole("combobox")).toHaveValue("2");
+  expect(post).not.toHaveBeenCalled();
+});
+
+test("missing amount keeps the category, retry replaces the entire draft without saving", async () => {
+  const { post } = setup(Response.json({ ...taxi, amount: "", category_id: 3, transaction_type: "income" }));
+  expect(await screen.findByRole("combobox")).toHaveValue("3");
+  expect(screen.getByRole("button", { name: "Bestätigen" })).toBeDisabled();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "500" } });
+  expect(screen.getByRole("button", { name: "Bestätigen" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Neu aufnehmen" }));
+  expect(await screen.findByRole("combobox")).toHaveValue("2");
+  expect(screen.getByRole("textbox")).toHaveValue("250.00");
+  expect(captureVoice).toHaveBeenCalledTimes(2);
+  expect(post).not.toHaveBeenCalled();
+});
+
+test("unclear speech offers one-tap retry without a booking", async () => {
+  const { post } = setup(Response.json({ detail: "unusable" }, { status: 422 }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nicht verstanden");
+  expect(screen.queryByRole("button", { name: "Bestätigen" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Neu aufnehmen" }));
+  expect(await screen.findByRole("combobox")).toHaveValue("2");
+  expect(post).not.toHaveBeenCalled();
 });

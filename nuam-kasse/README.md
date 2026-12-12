@@ -20,11 +20,18 @@ Jede Person hat ein **Konto** mit eigenem Anmeldenamen und Passwort. Die **Kasse
 Auf der Startseite das Mikrofon antippen, den Zugriff erlauben und eine Kategorie
 mit Betrag sagen, zum Beispiel „Taxi 250 Baht“ oder „ค่าแท็กซี่สองร้อยห้าสิบบาท“.
 Eine Sprechpause beendet die Aufnahme automatisch. Alternativ **Fertig** antippen.
-Kategorie, Einnahme oder Ausgabe und Betrag prüfen. Erst **Bestätigen · ยืนยัน**
-speichert für den heutigen Geschäftstag. Für andere Tage die manuelle Buchung verwenden.
+Bei mehreren passenden Kategorien einen Vorschlag antippen. Ein fehlender Betrag
+oder eine fehlende Kategorie lässt sich direkt ergänzen. **Neu aufnehmen** ersetzt den
+gesamten Entwurf. Erst **Bestätigen** speichert für den heutigen Geschäftstag.
+Für andere Tage die manuelle Buchung verwenden.
+
+Die Bedienelemente verwenden die gewählte Kategoriesprache. Sind beide aktiv,
+erscheinen sie auf thailändischen Geräten auf Thai, sonst auf Deutsch. Gesprochen
+werden kann unabhängig davon in beiden Sprachen.
 
 แตะ **บันทึกด้วยเสียง** อนุญาตให้ใช้ไมโครโฟน แล้วพูดชื่อหมวดหมู่และจำนวนเงิน
-ตรวจสอบหมวดหมู่ รายรับหรือรายจ่าย และจำนวนเงิน แล้วแตะ **ยืนยัน** เพื่อบันทึกรายการของวันนี้
+เลือกหมวดหมู่หรือเติมจำนวนเงินที่ขาดได้ แตะ **พูดใหม่** เพื่อเริ่มใหม่
+ตรวจสอบรายการแล้วแตะ **ยืนยัน** เพื่อบันทึกรายการของวันนี้
 
 Die Aufnahme dauert höchstens 14 Sekunden. OpenAI verarbeitet die Aufnahme
 (`gpt-transcribe`) sowie den erkannten Text und die buchbaren Kategoriepfade

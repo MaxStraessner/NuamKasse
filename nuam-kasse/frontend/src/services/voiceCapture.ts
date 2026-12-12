@@ -12,7 +12,11 @@ function pcmFrame(input: Float32Array) {
   return output;
 }
 
-export async function captureVoice(signal: AbortSignal, onReady: (stop: () => void) => void): Promise<Blob> {
+export async function captureVoice(
+  signal: AbortSignal,
+  onReady: (stop: () => void) => void,
+  onLevel: (level: number) => void,
+): Promise<Blob> {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     throw new Error("Bitte App über HTTPS in Safari oder Chrome öffnen. · กรุณาเปิดผ่าน HTTPS");
   }
@@ -27,7 +31,7 @@ export async function captureVoice(signal: AbortSignal, onReady: (stop: () => vo
   try {
     const running = context.resume().catch(() => undefined);
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, noiseSuppression: true, echoCancellation: true },
+      audio: { channelCount: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
     });
     signal.throwIfAborted();
     await Promise.all([running, context.audioWorklet.addModule("/voice-capture.js")]);
@@ -39,7 +43,7 @@ export async function captureVoice(signal: AbortSignal, onReady: (stop: () => vo
       let voiced = 0;
       let silent = 0;
       function finish() {
-        if (voiced < 3) {
+        if (voiced < 3 || frames.length < 5) {
           reject(new Error("Keine Sprache erkannt. · ไม่ได้ยินเสียงพูด"));
           return;
         }
@@ -49,14 +53,16 @@ export async function captureVoice(signal: AbortSignal, onReady: (stop: () => vo
       node.onprocessorerror = () => reject(new Error("Aufnahme fehlgeschlagen. · บันทึกเสียงไม่สำเร็จ"));
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         frames.push(pcmFrame(data));
-        const power = data.reduce((sum, sample) => sum + sample * sample, 0) / data.length;
-        if (power > 0.00015) {
+        const rms = Math.sqrt(data.reduce((sum, sample) => sum + sample * sample, 0) / data.length);
+        onLevel(Math.min(1, rms * 14));
+        if (rms > 0.005) {
           voiced++;
           silent = 0;
         } else {
           silent++;
         }
-        if ((voiced >= 5 && silent >= 28) || frames.length >= 280) finish();
+        // Leave room for a breath between the category and the amount (50 ms per frame).
+        if ((voiced >= 5 && silent >= 42) || frames.length >= 280) finish();
       };
       source.connect(node).connect(context.destination);
       timer = window.setTimeout(finish, 14000);
