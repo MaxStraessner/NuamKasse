@@ -1,43 +1,16 @@
 """Short voice recordings produce a proposal only. No database or tool access."""
 import io
 import json
-import re
 import wave
-from dataclasses import dataclass
 
 import httpx
 from pydantic import BaseModel, ConfigDict
 
-from app.core.money import MoneyError, format_money, parse_money
-from app.models.category import Category, CategoryType
+from app.core.money import MoneyError
+from app.services.booking_ai import BookingDraft, Choice, ProviderUnavailable, ai_client, extract, normalized_amount
 
 SAMPLE_RATE = 16_000
 MAX_BYTES = 2 * SAMPLE_RATE * 15
-
-
-@dataclass(frozen=True)
-class Choice:
-    category_id: int
-    path: str
-    kind: CategoryType
-
-
-def booking_choices(categories: list[Category]) -> list[Choice]:
-    active = {c.id: c for c in categories if c.is_active}
-    parents = {c.parent_category_id for c in active.values()}
-
-    def label(c: Category) -> str:
-        return " / ".join(filter(None, (c.name, c.name_thai)))
-
-    choices = []
-    for c in active.values():
-        if c.id in parents:
-            continue
-        if c.parent_category_id is None:
-            choices.append(Choice(c.id, label(c), c.category_type))
-        elif parent := active.get(c.parent_category_id):
-            choices.append(Choice(c.id, f"{label(parent)} > {label(c)}", parent.category_type))
-    return choices
 
 
 class Extraction(BaseModel):
@@ -47,19 +20,11 @@ class Extraction(BaseModel):
     amount: str
 
 
-class VoiceDraft(BaseModel):
+class VoiceDraft(BookingDraft):
     transcript: str
-    category_id: int | None
-    transaction_type: CategoryType | None
-    suggested_category_ids: list[int]
-    amount: str
 
 
 class UnclearSpeech(ValueError):
-    pass
-
-
-class ProviderUnavailable(Exception):
     pass
 
 
@@ -114,11 +79,7 @@ async def recognize(pcm: bytes, choices: list[Choice], api_key: str) -> VoiceDra
     # Send short-lived indices instead of internal identifiers or account information.
     catalog = [[i, c.path, c.kind.value] for i, c in enumerate(choices, start=1)]
     try:
-        async with httpx.AsyncClient(
-            base_url="https://api.openai.com/v1/",
-            headers={"Authorization": f"Bearer {api_key}"},
-            timeout=httpx.Timeout(18, connect=5),
-        ) as client:
+        async with ai_client(api_key) as client:
             speech = await client.post(
                 "audio/transcriptions",
                 data={"model": "gpt-transcribe"},
@@ -127,40 +88,18 @@ async def recognize(pcm: bytes, choices: list[Choice], api_key: str) -> VoiceDra
             transcript = speech.raise_for_status().json()["text"].strip()
             if not transcript or len(transcript) > 400:
                 raise UnclearSpeech
-            result = await client.post(
-                "chat/completions",
-                json={
-                    "model": "gpt-5.4-mini",
-                    "reasoning_effort": "low",
-                    "store": False,
-                    "max_completion_tokens": 768,
-                    "messages": [
-                        {"role": "developer", "content": INSTRUCTIONS},
-                        {"role": "user", "content": json.dumps(
-                            {"choices": catalog, "transcript": transcript}, ensure_ascii=False
-                        )},
-                    ],
-                    "response_format": {"type": "json_schema", "json_schema": {
-                        "name": "booking", "strict": True, "schema": Extraction.model_json_schema(),
-                    }},
-                },
-            )
-            message = result.raise_for_status().json()["choices"][0]["message"]
-            extraction = Extraction.model_validate_json(message["content"])
+            content = json.dumps({"choices": catalog, "transcript": transcript}, ensure_ascii=False)
+            extraction = await extract(client, INSTRUCTIONS, content, Extraction)
     except UnclearSpeech:
         raise
     except (httpx.HTTPError, AttributeError, KeyError, IndexError, TypeError, ValueError):
         raise ProviderUnavailable from None
 
     matches = _category_matches(transcript, extraction, choices)
-    amount = ""
-    if extraction.amount:
-        if not re.fullmatch(r"[0-9]{1,9}([.,][0-9]{1,2})?", extraction.amount):
-            raise UnclearSpeech
-        try:
-            amount = format_money(parse_money(extraction.amount))
-        except MoneyError:
-            raise UnclearSpeech from None
+    try:
+        amount = normalized_amount(extraction.amount)
+    except MoneyError:
+        raise UnclearSpeech from None
     if not amount and not matches:
         raise UnclearSpeech
     choice = matches[0] if len(matches) == 1 else None

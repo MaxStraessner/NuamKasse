@@ -88,7 +88,7 @@ allein aktualisiert diese Datei nicht. Das Deployment selbst erfolgt über den W
   in Build-Argumente oder in Ausgaben von Compose übernehmen. Ohne Schlüssel bleibt
   die manuelle Buchung verfügbar. Das Backend braucht ausgehendes HTTPS zu api.openai.com.
 - Nach dem Deployment das Zertifikat, die Weiterleitung, den Mikrofon-Header und
-  den Anmeldeschutz von `POST /api/v1/voice/draft` prüfen.
+  den Anmeldeschutz von `POST /api/v1/voice/draft` und `POST /api/v1/receipt/draft` prüfen.
 
 ## Health Checks
 

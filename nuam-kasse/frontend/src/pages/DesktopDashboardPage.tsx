@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../app/AuthContext";
 import { DesktopCategoryChart } from "../components/DesktopCategoryChart";
 import { DesktopTrendChart } from "../components/DesktopTrendChart";
-import { VoiceBooking } from "../components/VoiceBooking";
+import { QuickBooking } from "../components/QuickBooking";
 import { ApiError } from "../services/apiClient";
 import { listCashPeriods } from "../services/cashPeriodsApi";
 import { formatThaiBaht } from "../services/money";
@@ -156,7 +156,7 @@ export function DesktopDashboardPage() {
         </div>
         <section className="voice-dashboard-actions">
           {overview && user?.cashbook_id ? (
-            <VoiceBooking key={`${user.id}-${user.cashbook_id}-${overview.summary.cash_period.id}`}
+            <QuickBooking key={`${user.id}-${user.cashbook_id}-${overview.summary.cash_period.id}`}
               cashbookId={user.cashbook_id} periodId={overview.summary.cash_period.id}
               onSaved={() => void loadDashboard()} />
           ) : null}

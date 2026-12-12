@@ -4,7 +4,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.api.v1.endpoints import voice
+from app.api.v1.endpoints import drafts
 from app.models.category import Category, CategoryType
 from app.models.expense import Expense
 from app.models.user import UserRole
@@ -18,7 +18,7 @@ HEADERS = {"Content-Type": "application/octet-stream"}
 
 @pytest.fixture
 def setup_voice(client, db_session, settings, monkeypatch):
-    voice._requests.clear()
+    drafts._requests.clear()
     settings.openai_api_key = SecretStr("fake")
     owner = create_test_user(db_session, username="admin", role=UserRole.admin)
     member = create_test_user(db_session, username="member")

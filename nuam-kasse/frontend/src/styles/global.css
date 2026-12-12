@@ -4563,6 +4563,20 @@ textarea:focus-visible {
 .booking-receipt > svg { width: 2.6rem; height: 2.6rem; color: #087554; }
 
 .voice-dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.quick-booking { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .5rem; }
+.quick-booking .voice-launch { min-height: 2.8rem; padding: .5rem; gap: .4rem; font-size: .9rem; flex-wrap: nowrap; }
+.voice-dashboard-actions .quick-booking { grid-template-columns: max-content max-content; }
+.app-shell--mobile .quick-booking { margin-block: .6rem; }
+.receipt-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9.2rem, .8fr); gap: .5rem; }
+.receipt-details input {
+  width: 100%; min-width: 0; min-height: 2.9rem; padding: .55rem;
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md); font: inherit; font-size: 1rem;
+}
+@media (max-width: 390px) {
+  .receipt-details { grid-template-columns: minmax(0, 1fr); }
+  .quick-booking .voice-launch { padding-inline: .25rem; font-size: .84rem; }
+}
 .voice-launch, .voice-panel button {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 3rem; padding: .65rem .85rem; border-radius: var(--radius-md);
@@ -4570,14 +4584,14 @@ textarea:focus-visible {
 }
 .voice-launch {
   border: 1px solid #c5dafa; background: var(--color-primary-soft); color: var(--color-primary-active);
-  font-size: .94rem; box-shadow: var(--shadow-sm); flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
 }
 .voice-launch:hover { background: #dceaff; }
 .voice-launch > svg { width: 1.25rem; }
 .voice-dialog .app-dialog__header { align-items: center; padding-bottom: .5rem; }
 .voice-dialog .app-dialog__header h2 { font-size: 1.18rem; }
 .app-shell--mobile .voice-launch { width: 100%; }
-.desktop-booking__catalog .voice-launch { margin-bottom: 1rem; }
+.desktop-booking__catalog .quick-booking { margin-bottom: 1rem; }
 .voice-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; text-align: center; overflow-wrap: anywhere; }
 .voice-panel p { margin: 0; }
 .voice-panel small { color: var(--color-text-secondary); }
