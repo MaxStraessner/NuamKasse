@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../app/AuthContext";
 import { DesktopCategoryChart } from "../components/DesktopCategoryChart";
 import { DesktopTrendChart } from "../components/DesktopTrendChart";
+import { VoiceBooking } from "../components/VoiceBooking";
 import { ApiError } from "../services/apiClient";
 import { listCashPeriods } from "../services/cashPeriodsApi";
 import { formatThaiBaht } from "../services/money";
@@ -153,7 +154,14 @@ export function DesktopDashboardPage() {
           <h1>Willkommen, {user?.display_name}</h1>
           <span>{overview ? `${overview.summary.cash_period.name} · ${formatPeriodDate(overview.summary.cash_period.start_date)} bis ${formatPeriodDate(overview.summary.cash_period.end_date)}` : "Deine gemeinsame Kasse auf einen Blick"}</span>
         </div>
-        <Link className="desktop-primary-action" to="/book"><Plus aria-hidden="true" />Neue Buchung</Link>
+        <section className="voice-dashboard-actions">
+          {overview && user?.cashbook_id ? (
+            <VoiceBooking key={`${user.id}-${user.cashbook_id}-${overview.summary.cash_period.id}`}
+              cashbookId={user.cashbook_id} periodId={overview.summary.cash_period.id}
+              onSaved={() => void loadDashboard()} />
+          ) : null}
+          <Link className="desktop-primary-action" to="/book"><Plus aria-hidden="true" />Neue Buchung</Link>
+        </section>
       </header>
 
       {isLoading && !overview ? <div className="desktop-dashboard__skeleton" aria-label="Dashboard wird geladen" /> : null}

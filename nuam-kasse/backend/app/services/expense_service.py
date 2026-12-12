@@ -128,11 +128,15 @@ def create_expense(
     created_by: User,
     cashbook_id: int,
     category_owner_user_id: int,
+    expected_period_id: int | None = None,
+    expected_type: CategoryType | None = None,
     note: str | None = None,
     booking_date: date | None = None,
     latest_booking_date: date,
 ) -> tuple[Expense, dict[str, object]]:
     cash_period = _get_active_cash_period_locked(db, cashbook_id)
+    if expected_period_id is not None and cash_period.id != expected_period_id:
+        raise ExpenseServiceError("Zeitraum geändert. Bitte neu erfassen.", status_code=409)
     if cash_period.status != CashPeriodStatus.active:
         raise ExpenseServiceError(
             "Die Kasse ist bereits geschlossen.",
@@ -168,6 +172,8 @@ def create_expense(
         raise ExpenseServiceError(str(exc)) from exc
 
     transaction_type = get_effective_category_type(db, category)
+    if expected_type is not None and transaction_type != expected_type:
+        raise ExpenseServiceError("Buchungsart geändert. Bitte neu erfassen.", status_code=409)
     effective_booking_date = booking_date or latest_booking_date
     _validate_booking_date(
         cash_period,

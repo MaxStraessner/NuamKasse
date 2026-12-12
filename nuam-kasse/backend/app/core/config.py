@@ -1,10 +1,11 @@
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     app_name: str = Field(default="Nuam Kasse", alias="APP_NAME")
     app_version: str = Field(default="0.6.0", alias="APP_VERSION")
     app_env: str = Field(default="development", alias="APP_ENV")

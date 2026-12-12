@@ -15,6 +15,27 @@ Jede Person hat ein **Konto** mit eigenem Anmeldenamen und Passwort. Die **Kasse
 
 **Anmeldung am Handy.** Nur über eine vertrauenswürdige HTTPS-Adresse anmelden. Der Benutzername ignoriert Großschreibung und äußere Leerzeichen. Ein vorangestelltes @ aus älteren Ansichten wird akzeptiert, wenn kein Konto genau so heißt. Beim Passwort zählt jedes Zeichen. Bei Bedarf kann die Kontoverwaltung ein Startpasswort setzen. Dadurch werden alle bisherigen Sitzungen dieses Kontos beendet. Beim nächsten Anmelden zuerst das Startpasswort und dann ein eigenes Passwort eingeben. Auf dem persönlichen Handy kann der Passwortmanager die nächste Anmeldung vereinfachen.
 
+## Per Sprache buchen · บันทึกด้วยเสียง
+
+Auf der Startseite das Mikrofon antippen, den Zugriff erlauben und eine Kategorie
+mit Betrag sagen, zum Beispiel „Taxi 250 Baht“ oder „ค่าแท็กซี่สองร้อยห้าสิบบาท“.
+Eine Sprechpause beendet die Aufnahme automatisch. Alternativ **Fertig** antippen.
+Kategorie, Einnahme oder Ausgabe und Betrag prüfen. Erst **Bestätigen · ยืนยัน**
+speichert für den heutigen Geschäftstag. Für andere Tage die manuelle Buchung verwenden.
+
+แตะ **บันทึกด้วยเสียง** อนุญาตให้ใช้ไมโครโฟน แล้วพูดชื่อหมวดหมู่และจำนวนเงิน
+ตรวจสอบหมวดหมู่ รายรับหรือรายจ่าย และจำนวนเงิน แล้วแตะ **ยืนยัน** เพื่อบันทึกรายการของวันนี้
+
+Die Aufnahme dauert höchstens 14 Sekunden. OpenAI verarbeitet die Aufnahme
+(`gpt-transcribe`) sowie den erkannten Text und die buchbaren Kategoriepfade
+der gewählten Kasse (`gpt-5.4-mini`). Dafür fallen API-Kosten an. Die App speichert
+weder Audiodatei noch Transkript als Teil der Buchung. Abbrechen während der Aufnahme
+verwirft diese vor dem Versand. Bei Unklarheiten erneut sprechen oder manuell buchen.
+
+Lokal `OPENAI_API_KEY` in der Umgebung von Docker Compose setzen und die App über
+`http://localhost:8080` öffnen. Für Mobilgeräte ist HTTPS erforderlich.
+Siehe [Betrieb und HTTPS](docs/deployment.md#https-und-sprachbuchung).
+
 ## Version 0.7 – Mobile Experience Refresh
 
 - rollenbasierte Verwaltungsnavigation mit geschützten Admin-Routen

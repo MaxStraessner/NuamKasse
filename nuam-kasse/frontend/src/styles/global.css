@@ -4561,6 +4561,36 @@ textarea:focus-visible {
 .app-shell--mobile .booking-receipt { top: auto; bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
 .booking-receipt { pointer-events: none; justify-content: center; border: 2px solid #087554; border-radius: 1.2rem; font-size: 1.6rem; }
 .booking-receipt > svg { width: 2.6rem; height: 2.6rem; color: #087554; }
+
+.voice-dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.voice-launch, .voice-panel button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3rem; padding: .65rem .85rem; border-radius: var(--radius-md);
+  font-weight: var(--font-weight-semibold); line-height: 1.3;
+}
+.voice-launch {
+  border: 1px solid #c5dafa; background: var(--color-primary-soft); color: var(--color-primary-active);
+  font-size: .94rem; box-shadow: var(--shadow-sm); flex-wrap: wrap;
+}
+.voice-launch:hover { background: #dceaff; }
+.voice-launch > svg { width: 1.25rem; }
+.voice-dialog .app-dialog__header h2 { font-size: 1.18rem; }
+.voice-dialog h2 span[lang="th"] { white-space: nowrap; }
+.voice-launch > span { font-size: .88rem; font-weight: 500; }
+.app-shell--mobile .voice-launch { width: 100%; }
+.desktop-booking__catalog .voice-launch { margin-bottom: 1rem; }
+.voice-panel { display: grid; gap: .9rem; text-align: center; overflow-wrap: anywhere; }
+.voice-panel p { margin: 0; }
+.voice-panel small, .voice-panel q { color: var(--color-text-secondary); }
+.voice-panel .form-field { min-width: 0; text-align: left; }
+.voice-panel select, .voice-panel input { width: 100%; min-width: 0; font-size: 1rem; }
+.voice-panel input { font-size: 1.5rem; font-weight: 700; }
+.voice-cancel { background: transparent; border: 0; color: var(--color-text-secondary); }
+.voice-listening {
+  display: grid; place-items: center; margin: .8rem auto; width: 4.5rem; height: 4.5rem;
+  border-radius: 50%; background: var(--color-primary); color: white; box-shadow: 0 0 0 .65rem var(--color-primary-soft);
+}
+.voice-listening svg { width: 2rem; height: 2rem; }
 @media (max-width: 500px) {
   .category-grid--selection { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .card-heading:has(.money-key) { flex-wrap: wrap; }

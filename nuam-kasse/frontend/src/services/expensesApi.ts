@@ -12,8 +12,9 @@ function buildExpenseQuery(filters: ExpenseFilters = {}): string {
   return query ? `?${query}` : "";
 }
 
-export function createExpense(payload: ExpenseCreate): Promise<ExpenseMutationResponse> {
+export function createExpense(payload: ExpenseCreate, cashbookId?: number): Promise<ExpenseMutationResponse> {
   return apiRequest<ExpenseMutationResponse>("/expenses", {
+    cashbookId,
     method: "POST",
     body: payload,
   });

@@ -14,6 +14,7 @@ import { CategoryVisual } from "../components/CategoryVisual";
 import { CategoryTile } from "../components/CategoryTile";
 import { CategoryTypeBadge, categoryTypeLabel } from "../components/CategoryTypeBadge";
 import { PageContainer } from "../components/PageContainer";
+import { VoiceBooking } from "../components/VoiceBooking";
 import { ApiError } from "../services/apiClient";
 import { getCurrentCashPeriod, getCurrentCashPeriodSummary } from "../services/cashPeriodsApi";
 import { getCategories } from "../services/categoriesApi";
@@ -377,6 +378,12 @@ export function HomePage() {
     );
   }
 
+  const voice = cashPeriod && cashSummary && user?.cashbook_id && rootCategories.length > 0 ? (
+    <VoiceBooking key={`${user.id}-${user.cashbook_id}-${cashPeriod.id}`}
+      cashbookId={user.cashbook_id} periodId={cashPeriod.id}
+      onSaved={({ summary }) => { setSuccessMessage(null); setCashSummary(summary); }} />
+  ) : null;
+
   const receipt = successMessage ? (
     <div className="success-toast booking-receipt" role="status">
       <CheckCircle2 aria-hidden="true" />
@@ -414,6 +421,7 @@ export function HomePage() {
 
         <div className="desktop-booking__layout">
           <section className="desktop-panel desktop-booking__catalog" aria-labelledby="desktop-booking-categories">
+            {!selectedCategory && voice}
             <div className="desktop-panel__heading">
               <div><span>Kategorieauswahl</span><h2 id="desktop-booking-categories">Kategorien</h2></div>
               <small>{rootCategories.length} verfügbar</small>
@@ -531,6 +539,7 @@ export function HomePage() {
         ) : null}
       </AppCard>
 
+      {voice}
       {receipt}
 
       <AppCard className="category-card" ariaLabel="Kategoriesymbole">

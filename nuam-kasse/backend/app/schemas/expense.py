@@ -43,6 +43,8 @@ class ExpenseUserRead(BaseModel):
 
 
 class ExpenseCreate(BaseModel):
+    expected_period_id: int | None = None
+    expected_type: CategoryType | None = None
     category_id: int
     amount: str = Field(min_length=1, max_length=20)
     note: str | None = Field(default=None, max_length=500)

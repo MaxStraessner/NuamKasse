@@ -68,6 +68,28 @@ Kuenftige Kurzanweisung: **„Erstelle den Pull Request auf GitHub.“**
 
 Kuenftige Kurzanweisung nach geprueftem Merge: **„Deploye den aktuellen Stand von main auf die VPS.“**
 
+## HTTPS und Sprachbuchung
+
+Für den VPS gilt das Template `ops/docker-compose.vps.yml`. Die root-eigene Kopie
+unter `/usr/local/share/nuamkasse/docker-compose.vps.yml` muss vor dem ersten
+HTTPS-Deployment auf den geprüften Stand aus main gebracht werden. Ein Git-Update
+allein aktualisiert diese Datei nicht. Das Deployment selbst erfolgt über den Workflow.
+
+- In der geschützten VPS-`.env` (0600) den DNS-Namen ohne Schema als `NUAM_PUBLIC_HOST`
+  und das vorhandene externe Traefik-Netz als `NUAM_PROXY_NETWORK` hinterlegen.
+  Nur das Frontend wird an dieses Netz angebunden. Traefik verwendet `websecure`
+  und den Zertifikatsresolver `mytlschallenge`. Die alte Portfreigabe leitet bis auf
+  den Health-Check nach HTTPS weiter. Für ein Rollback auf eine Version vor HTTPS
+  muss die Kompatibilität des Templates mit dem alten Nginx-Listener geprüft werden.
+- `APP_ENV=production`, `SESSION_COOKIE_SECURE=true`, `VITE_API_BASE_URL=/api/v1`
+  und als CORS-Origin die HTTPS-Adresse setzen. Bei Adresswechsel ist eine neue
+  Anmeldung erforderlich. Den Startbildschirm-Link am Handy mit der HTTPS-Adresse erneuern.
+- `OPENAI_API_KEY` ausschließlich an das Backend übergeben. Niemals ins Frontend,
+  in Build-Argumente oder in Ausgaben von Compose übernehmen. Ohne Schlüssel bleibt
+  die manuelle Buchung verfügbar. Das Backend braucht ausgehendes HTTPS zu api.openai.com.
+- Nach dem Deployment das Zertifikat, die Weiterleitung, den Mikrofon-Header und
+  den Anmeldeschutz von `POST /api/v1/voice/draft` prüfen.
+
 ## Health Checks
 
 - GitHub Runner: interner VPS-Health-Check ueber den eingeschraenkten SSH-Befehl `health` vor und nach dem Deployment.

@@ -50,6 +50,7 @@ services:
       context: __RELEASE_DIR__/backend
     restart: unless-stopped
     environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       APP_NAME: ${APP_NAME:-Nuam Kasse}
       APP_VERSION: ${APP_VERSION:-0.7.0}
       APP_ENV: ${APP_ENV:-development}
@@ -77,7 +78,8 @@ services:
     labels:
       org.opencontainers.image.revision: __DEPLOY_COMMIT__
     networks:
-      - nuam_internal
+      nuam_internal:
+        aliases: [nuamkasse-api]
 
   frontend:
     image: nuamkasse-ip-frontend:__DEPLOY_COMMIT__
@@ -87,11 +89,14 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
         VITE_APP_VERSION: ${VITE_APP_VERSION:-0.7.0}
     restart: unless-stopped
+    environment:
+      NUAM_PUBLIC_HOST: ${NUAM_PUBLIC_HOST:?NUAM_PUBLIC_HOST is required}
+      NUAM_BACKEND_HOST: nuamkasse-api
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      - "${FRONTEND_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
       interval: 15s
@@ -100,8 +105,16 @@ services:
       start_period: 15s
     labels:
       org.opencontainers.image.revision: __DEPLOY_COMMIT__
+      traefik.enable: "true"
+      traefik.docker.network: ${NUAM_PROXY_NETWORK:?NUAM_PROXY_NETWORK is required}
+      traefik.http.routers.nuamkasse.rule: "Host(`${NUAM_PUBLIC_HOST}`)"
+      traefik.http.routers.nuamkasse.entrypoints: websecure
+      traefik.http.routers.nuamkasse.tls: "true"
+      traefik.http.routers.nuamkasse.tls.certresolver: mytlschallenge
+      traefik.http.services.nuamkasse.loadbalancer.server.port: "80"
     networks:
       - nuam_internal
+      - nuam_proxy
 
 volumes:
   postgres_data:
@@ -112,6 +125,9 @@ volumes:
     name: nuamkasse-ip_category_uploads
 
 networks:
+  nuam_proxy:
+    external: true
+    name: ${NUAM_PROXY_NETWORK:?NUAM_PROXY_NETWORK is required}
   nuam_internal:
     external: true
     name: nuamkasse-ip_nuam_internal
