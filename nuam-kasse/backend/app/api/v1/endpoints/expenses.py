@@ -78,6 +78,8 @@ def create_expense_endpoint(
             amount=payload.amount,
             note=payload.note,
             created_by=access.user,
+            expected_period_id=payload.expected_period_id,
+            expected_type=payload.expected_type,
             cashbook_id=access.cashbook.id,
             category_owner_user_id=access.cashbook.category_owner_user_id,
             booking_date=payload.booking_date,
