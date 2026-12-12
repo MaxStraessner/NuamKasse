@@ -4574,23 +4574,62 @@ textarea:focus-visible {
 }
 .voice-launch:hover { background: #dceaff; }
 .voice-launch > svg { width: 1.25rem; }
+.voice-dialog .app-dialog__header { align-items: center; padding-bottom: .5rem; }
 .voice-dialog .app-dialog__header h2 { font-size: 1.18rem; }
-.voice-dialog h2 span[lang="th"] { white-space: nowrap; }
-.voice-launch > span { font-size: .88rem; font-weight: 500; }
 .app-shell--mobile .voice-launch { width: 100%; }
 .desktop-booking__catalog .voice-launch { margin-bottom: 1rem; }
-.voice-panel { display: grid; gap: .9rem; text-align: center; overflow-wrap: anywhere; }
+.voice-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; text-align: center; overflow-wrap: anywhere; }
 .voice-panel p { margin: 0; }
-.voice-panel small, .voice-panel q { color: var(--color-text-secondary); }
-.voice-panel .form-field { min-width: 0; text-align: left; }
-.voice-panel select, .voice-panel input { width: 100%; min-width: 0; font-size: 1rem; }
-.voice-panel input { font-size: 1.5rem; font-weight: 700; }
-.voice-cancel { background: transparent; border: 0; color: var(--color-text-secondary); }
-.voice-listening {
-  display: grid; place-items: center; margin: .8rem auto; width: 4.5rem; height: 4.5rem;
-  border-radius: 50%; background: var(--color-primary); color: white; box-shadow: 0 0 0 .65rem var(--color-primary-soft);
+.voice-panel small { color: var(--color-text-secondary); }
+.voice-panel button svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
+.voice-spinner { margin: 1rem auto 2rem; color: var(--color-primary); }
+.voice-panel .voice-stop {
+  display: grid; justify-items: center; gap: 1rem; width: fit-content; margin: auto;
+  background: transparent; border: 0; color: var(--color-text);
 }
-.voice-listening svg { width: 2rem; height: 2rem; }
+.voice-stop span {
+  display: grid; place-items: center; margin: .5rem; width: 4.5rem; height: 4.5rem;
+  border-radius: 50%; background: var(--color-danger); color: white;
+  box-shadow: 0 0 0 calc(.4rem + var(--level, 0) * .85rem) var(--color-danger-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-stop span { transition: box-shadow .1s; }
+  .voice-spinner { animation: voice-spin .85s linear infinite; }
+}
+@keyframes voice-spin { to { transform: rotate(360deg); } }
+.voice-category, .voice-amount {
+  display: flex; position: relative; align-items: center; gap: .65rem;
+  padding: .8rem; min-height: 3.75rem; border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md); background: var(--color-surface); font-weight: 650;
+}
+.voice-category:focus-within, .voice-amount:focus-within { box-shadow: var(--shadow-focus); }
+.voice-category { text-align: left; }
+.voice-category > svg { margin-left: auto; width: 1.15rem; flex-shrink: 0; }
+.voice-category .category-visual {
+  display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0;
+  background: var(--color-primary-soft); color: var(--color-primary); border-radius: .6rem; overflow: hidden;
+}
+.voice-category .category-visual svg { width: 1.15rem; }
+.voice-category select {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 1rem;
+}
+.voice-amount { gap: .35rem; }
+.voice-amount span { color: var(--color-danger); white-space: nowrap; font-size: .88rem; }
+.voice-amount span[data-income="true"] { color: var(--color-success); }
+.voice-amount input {
+  flex: 1; min-width: 0; width: 100%; text-align: right; padding: 0; border: 0; outline: none;
+  background: transparent; color: var(--color-text); font-size: clamp(1.15rem, 5.3vw, 1.5rem); font-weight: 700;
+}
+.voice-amount b { font-size: 1.2rem; }
+.voice-suggestions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.voice-suggestions button, .voice-retry { background: var(--color-primary-soft); color: var(--color-primary-active); border: none; }
+.voice-suggestions button { min-height: 2.75rem; text-align: left; font-size: .9rem; }
+.voice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .25rem; }
+.voice-actions button { min-width: 0; padding: .75rem .4rem; font-size: .9rem; line-height: 1.2; }
+.voice-actions button:disabled { opacity: .48; }
+@media (max-width: 380px) {
+  .voice-actions button { flex-direction: column; font-size: .82rem; gap: .3rem; }
+}
 @media (max-width: 500px) {
   .category-grid--selection { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .card-heading:has(.money-key) { flex-wrap: wrap; }

@@ -1,4 +1,4 @@
-import { Check, Mic, Square } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, Mic, RotateCcw, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useCategoryNameDisplay } from "../app/CategoryNameDisplayContext";
@@ -12,12 +12,14 @@ import { captureVoice } from "../services/voiceCapture";
 import type { Category, CategoryType } from "../types/category";
 import type { ExpenseMutationResponse } from "../types/expense";
 import { AppDialog } from "./AppDialog";
+import { CategoryVisual } from "./CategoryVisual";
 
 type Draft = {
   transcript: string;
   amount: string;
-  category_id: number;
-  transaction_type: CategoryType;
+  category_id: number | null;
+  transaction_type: CategoryType | null;
+  suggested_category_ids: number[];
 };
 
 type Props = {
@@ -30,6 +32,8 @@ type Step = "idle" | "permission" | "recording" | "loading" | "error" | "review"
 
 export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
   const { visibility } = useCategoryNameDisplay();
+  const thai = visibility.thai && (!visibility.german || navigator.language.startsWith("th"));
+  const label = (de: string, th: string) => thai ? th : de;
   const { status } = useNetworkStatus();
   const online = status.isOnline && status.isServerReachable;
   const [step, setStep] = useState<Step>("idle");
@@ -40,6 +44,7 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
   const active = useRef<AbortController>();
   const stop = useRef<() => void>();
   const saving = useRef(false);
+  const meter = useRef<HTMLSpanElement>(null);
 
   function close() {
     active.current?.abort();
@@ -71,6 +76,7 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
     const controller = new AbortController();
     const { signal } = controller;
     active.current = controller;
+    setDraft(null);
     setReceipt("");
     setError("");
     setStep("permission");
@@ -78,6 +84,8 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
       const body = await captureVoice(signal, (finish) => {
         stop.current = finish;
         setStep("recording");
+      }, (level) => {
+        meter.current?.style.setProperty("--level", String(level));
       });
       signal.throwIfAborted();
       setStep("loading");
@@ -86,20 +94,25 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
         apiRequest<Category[]>("/categories", { signal, cashbookId }),
       ]);
       signal.throwIfAborted();
-      const options = bookable(catalog);
-      const match = options.find((option) => option.id === proposal.category_id);
-      if (!match || match.type !== proposal.transaction_type) {
-        throw new Error("Kategorie geändert. Bitte erneut sprechen. · กรุณาพูดอีกครั้ง");
+      const match = bookable(catalog).find((option) => option.id === proposal.category_id);
+      if (proposal.category_id !== null && (!match || match.type !== proposal.transaction_type)) {
+        throw new Error(label("Kategorie geändert", "หมวดหมู่เปลี่ยนแล้ว"));
       }
       setCategories(catalog);
       setDraft(proposal);
       setStep("review");
     } catch (err) {
       if (signal.aborted) return;
-      setError((err instanceof DOMException || err instanceof Error) && err.name === "NotAllowedError"
-        ? "Bitte den Mikrofonzugriff erlauben. · กรุณาอนุญาตให้ใช้ไมโครโฟน"
-        : err instanceof Error && (err instanceof ApiError || err.name === "Error")
-          ? err.message : "Aufnahme oder Verbindung fehlgeschlagen. · กรุณาลองอีกครั้ง");
+      if ((err instanceof DOMException || err instanceof Error) && err.name === "NotAllowedError") {
+        setError(label("Bitte Mikrofonzugriff erlauben", "กรุณาอนุญาตให้ใช้ไมโครโฟน"));
+      } else if (err instanceof ApiError && err.status === 422) {
+        setError(label("Nicht verstanden", "ฟังไม่ชัด"));
+      } else if (err instanceof Error && (err instanceof ApiError || err.name === "Error")) {
+        const [de, th] = err.message.split(" · ");
+        setError(label(de, th || de));
+      } else {
+        setError(label("Aufnahme fehlgeschlagen", "บันทึกเสียงไม่สำเร็จ"));
+      }
       setStep("error");
     } finally {
       if (active.current === controller) active.current = undefined;
@@ -111,15 +124,17 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
     return buildCategoryTree(catalog).filter((root) => root.is_active).flatMap((root) => {
       const children = root.children.filter((child) => child.is_active);
       return children.length ? children.map((child) => ({
-        id: child.id, label: `${name(root)} › ${name(child)}`, type: root.category_type,
-      })) : [{ id: root.id, label: name(root), type: root.category_type }];
+        id: child.id, label: `${name(root)} › ${name(child)}`, type: root.category_type, category: child,
+      })) : [{ id: root.id, label: name(root), type: root.category_type, category: root }];
     });
   }
 
   const options = bookable(categories);
   const selected = options.find((option) => option.id === draft?.category_id);
+  const suggestions = (draft?.suggested_category_ids ?? []).flatMap((id) => options.filter((item) => item.id === id));
   const income = selected?.type === "income";
-  const valid = (decimalStringToMinorUnits(draft?.amount ?? "") ?? 0) > 0;
+  const minorUnits = decimalStringToMinorUnits(draft?.amount ?? "") ?? 0;
+  const valid = minorUnits > 0 && minorUnits <= 99999999999;
   async function confirm() {
     if (!draft || !valid || !selected || saving.current || !online) return;
     saving.current = true;
@@ -138,7 +153,7 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
         setError(err.message);
         setStep("review");
       } else {
-        setError("Speicherung unklar. Bitte zuerst die Buchungen prüfen. · โปรดตรวจสอบรายการก่อน");
+        setError(label("Speicherung unklar. Bitte Buchungen prüfen.", "โปรดตรวจสอบรายการก่อน"));
         setDraft(null);
         setStep("error");
       }
@@ -147,55 +162,80 @@ export function VoiceBooking({ cashbookId, periodId, onSaved }: Props) {
     }
   }
 
+  const titles = {
+    idle: "",
+    permission: label("Mikrofon …", "กำลังเปิดไมโครโฟน"),
+    recording: label("Jetzt sprechen", "พูดได้เลย"),
+    loading: label("Einen Moment …", "รอสักครู่"),
+    review: label("Vorschlag", "ตรวจสอบรายการ"),
+    saving: label("Speichern …", "กำลังบันทึก"),
+    error,
+  };
+  const retry = (
+    <button className={draft ? "voice-retry" : "primary-action"} type="button" disabled={!online || step === "saving"}
+      onClick={() => void start()}>
+      <RotateCcw aria-hidden="true" /> {label("Neu aufnehmen", "พูดใหม่")}
+    </button>
+  );
+
   return (
     <>
       <button className="voice-launch" type="button" disabled={!online || step !== "idle"} onClick={() => void start()}>
-        <Mic aria-hidden="true" /> Per Sprache buchen <span lang="th">บันทึกด้วยเสียง</span>
+        <Mic aria-hidden="true" /> {label("Per Sprache buchen", "บันทึกด้วยเสียง")}
       </button>
       {receipt && <div className="success-toast" role="status"><Check aria-hidden="true" />{receipt}</div>}
       <AppDialog className="voice-dialog" isOpen={step !== "idle"} onClose={close} preventClose={step === "saving"}
-        title={draft ? <>Prüfen · <span lang="th">ตรวจสอบ</span></> : <>Sprachbuchung · <span lang="th">บันทึกด้วยเสียง</span></>}>
-        <div className="voice-panel">
-          {step === "permission" && <p role="status">Mikrofon wird aktiviert … · กำลังเปิดไมโครโฟน</p>}
+        closeLabel={label("Abbrechen", "ยกเลิก")}
+        title={<span role={step === "error" ? "alert" : "status"}>{titles[step]}</span>}>
+        <div className="voice-panel" lang={thai ? "th" : "de"}>
+          {(step === "permission" || step === "loading") && <LoaderCircle className="voice-spinner" aria-hidden="true" />}
           {step === "recording" && <>
-            <div className="voice-listening"><Mic aria-hidden="true" /></div>
-            <strong role="status">Jetzt sprechen · <span lang="th">พูดได้เลย</span></strong>
-            <p>„Taxi 250 Baht“ · <span lang="th">ค่าแท็กซี่ 250 บาท</span></p>
-            <button type="button" className="secondary-action" onClick={() => stop.current?.()}>
-              <Square size={16} aria-hidden="true" /> Fertig · <span lang="th">เสร็จแล้ว</span>
+            <button type="button" className="voice-stop" onClick={() => stop.current?.()}>
+              <span ref={meter}><Square fill="currentColor" aria-hidden="true" /></span>
+              {label("Fertig", "เสร็จแล้ว")}
             </button>
+            <small>{label("Ton und Kategorien an OpenAI", "ส่งเสียงและหมวดหมู่ให้ OpenAI")}</small>
           </>}
-          {step === "loading" && <p role="status">Buchung wird erkannt … · กำลังประมวลผล</p>}
-          {!draft && <small>OpenAI verarbeitet Ton und Kategorien. Gespeichert wird erst nach Bestätigung.
-            <br /><span lang="th">OpenAI ประมวลผลเสียงและหมวดหมู่ บันทึกเมื่อยืนยันเท่านั้น</span></small>}
-          {draft && selected && <>
-            <q>{draft.transcript}</q>
-            <label className="form-field">
-              <span>Kategorie · <span lang="th">หมวดหมู่</span></span>
-              <select value={selected.id} disabled={step === "saving"}
+          {step === "error" && retry}
+          {draft && <>
+            <label className="voice-category">
+              {selected && <CategoryVisual icon={selected.category.icon_key} imageUrl={selected.category.image_url} />}
+              <span>{selected?.label ?? label("Kategorie wählen", "เลือกหมวดหมู่")}</span>
+              <ChevronDown aria-hidden="true" />
+              <select aria-label={label("Kategorie", "หมวดหมู่")} value={selected?.id ?? ""} disabled={step === "saving"}
                 onChange={(event) => setDraft({ ...draft, category_id: Number(event.target.value) })}>
+                <option value="" disabled>{label("Kategorie wählen", "เลือกหมวดหมู่")}</option>
                 {options.map((item) => <option key={item.id} value={item.id}>{item.type === "income" ? "+" : "−"} {item.label}</option>)}
               </select>
-              {selected.label.length > 28 && <small>{selected.label}</small>}
             </label>
-            <strong>{income ? "+ Einnahme · รายรับ" : "− Ausgabe · รายจ่าย"} · Heute / วันนี้</strong>
-            <label className="form-field">
-              <span>Betrag (฿) · <span lang="th">จำนวนเงิน (บาท)</span></span>
-              <input inputMode="decimal" value={draft.amount} disabled={step === "saving"}
+            {!selected && suggestions.length > 0 && (
+              <div className="voice-suggestions">
+                {suggestions.map((item) => (
+                  <button type="button" key={item.id} onClick={() => setDraft({ ...draft, category_id: item.id })}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="voice-amount">
+              {selected && <span data-income={income}>
+                {income ? label("+ Einnahme", "+ รายรับ") : label("− Ausgabe", "− รายจ่าย")}
+              </span>}
+              <input aria-label={label("Betrag", "จำนวนเงิน")} inputMode="decimal" value={draft.amount}
+                placeholder={label("Betrag", "จำนวนเงิน")} disabled={step === "saving"} onFocus={(event) => event.target.select()}
                 onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
+              <b>฿</b>
             </label>
-            {!valid && <small>Bitte Betrag prüfen. · โปรดตรวจสอบจำนวนเงิน</small>}
-            <button type="button" className="primary-action" disabled={!valid || !online || step === "saving"}
-              onClick={() => void confirm()}>
-              <Check aria-hidden="true" /> Bestätigen · <span lang="th">ยืนยัน</span>
-            </button>
+            {draft.amount && !valid && <small>{label("Betrag prüfen", "ตรวจสอบจำนวนเงิน")}</small>}
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="voice-actions">
+              {retry}
+              <button type="button" className="primary-action" disabled={!selected || !valid || !online || step === "saving"}
+                onClick={() => void confirm()}>
+                <Check aria-hidden="true" /> {label("Bestätigen", "ยืนยัน")}
+              </button>
+            </div>
           </>}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          {step === "error" && <button className="secondary-action" type="button" disabled={!online}
-            onClick={() => void start()}>Erneut sprechen · <span lang="th">พูดอีกครั้ง</span></button>}
-          <button type="button" className="voice-cancel" disabled={step === "saving"} onClick={close}>
-            Abbrechen · <span lang="th">ยกเลิก</span>
-          </button>
         </div>
       </AppDialog>
     </>

@@ -5,7 +5,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.api.v1.endpoints import voice
-from app.models.category import CategoryType
+from app.models.category import Category, CategoryType
 from app.models.expense import Expense
 from app.models.user import UserRole
 from app.services import voice_service
@@ -32,7 +32,7 @@ def setup_voice(client, db_session, settings, monkeypatch):
     return f"/api/v1/voice/draft?period_id={period.id}", salary.id, period.id
 
 
-def mock_ai(monkeypatch, extraction, speech="เงินเดือนห้าพันบาท"):
+def mock_ai(monkeypatch, extraction, speech="เงินเดือนห้าพันบาท", paths=None):
     calls = []
 
     async def post(self, url, **kwargs):
@@ -44,7 +44,8 @@ def mock_ai(monkeypatch, extraction, speech="เงินเดือนห้�
             assert url == "chat/completions"
             assert kwargs["json"]["store"] is False
             prompt = json.loads(kwargs["json"]["messages"][1]["content"])
-            assert prompt == {"choices": [[1, "Geld > Gehalt / เงินเดือน", "income"]], "transcript": speech}
+            catalog = paths or [[1, "Geld > Gehalt / เงินเดือน", "income"]]
+            assert prompt == {"choices": catalog, "transcript": speech}
             data = {"choices": [{"message": {"content": json.dumps(extraction)}}]}
         return httpx.Response(200, json=data, request=httpx.Request("POST", "https://example.com"))
 
@@ -54,13 +55,13 @@ def mock_ai(monkeypatch, extraction, speech="เงินเดือนห้�
 
 def test_draft_never_writes_and_confirmation_checks_context(client, db_session, setup_voice, monkeypatch):
     url, salary_id, period_id = setup_voice
-    calls = mock_ai(monkeypatch, {"choice": 1, "amount": "5000"})
+    calls = mock_ai(monkeypatch, {"category_words": "เงินเดือน", "choices": [1], "amount": "5000"})
     result = client.post(url, content=AUDIO, headers=HEADERS)
     assert result.status_code == 200
     assert result.headers["cache-control"] == "no-store"
     assert result.json() == {
         "category_id": salary_id, "amount": "5000.00", "transaction_type": "income",
-        "transcript": "เงินเดือนห้าพันบาท",
+        "transcript": "เงินเดือนห้าพันบาท", "suggested_category_ids": [],
     }
     assert len(calls) == 2
     assert db_session.query(Expense).count() == 0
@@ -74,9 +75,36 @@ def test_draft_never_writes_and_confirmation_checks_context(client, db_session, 
     assert saved.json()["summary"]["remaining_amount"] == "25000.00"
 
 
+@pytest.mark.parametrize("words,indices,amount", [("Gehalt", [1], ""), ("", [], "120.50"), ("Gehalt", [1], "120.50")])
+def test_partial_draft_keeps_only_known_fields(client, db_session, setup_voice, monkeypatch, words, indices, amount):
+    url, salary_id, _ = setup_voice
+    mock_ai(monkeypatch, {"category_words": words, "choices": indices, "amount": amount},
+            "120,50 Baht" if amount else "Gehalt")
+    result = client.post(url, content=AUDIO, headers=HEADERS)
+    assert result.status_code == 200
+    assert result.json()["category_id"] == (None if amount else salary_id)
+    assert result.json()["transaction_type"] == (None if amount else "income")
+    assert result.json()["amount"] == amount
+    assert db_session.query(Expense).count() == 0
+
+
+def test_broad_category_offers_children_without_selecting_one(client, db_session, setup_voice, monkeypatch):
+    url, salary_id, _ = setup_voice
+    salary = db_session.get(Category, salary_id)
+    bonus = create_category(db_session, name="Bonus", parent_category_id=salary.parent_category_id)
+    mock_ai(monkeypatch, {"category_words": "Geld", "choices": [2], "amount": "500"}, "Geld 500",
+            paths=[[1, "Geld > Bonus", "income"], [2, "Geld > Gehalt / เงินเดือน", "income"]])
+    result = client.post(url, content=AUDIO, headers=HEADERS)
+    assert result.status_code == 200
+    assert result.json()["category_id"] is None
+    assert result.json()["suggested_category_ids"] == [bonus.id, salary_id]
+    assert result.json()["amount"] == "500.00"
+    assert db_session.query(Expense).count() == 0
+
+
 @pytest.mark.parametrize("index,amount", [(0, ""), (2, "30"), (1, "-4"), (1, "0"), (1, "3.555"), (1, "NaN")])
 def test_bad_proposals_are_rejected(client, setup_voice, monkeypatch, index, amount):
-    mock_ai(monkeypatch, {"choice": index, "amount": amount}, "Gehalt")
+    mock_ai(monkeypatch, {"category_words": "Gehalt", "choices": [index] if index else [], "amount": amount}, "Gehalt")
     assert client.post(setup_voice[0], content=AUDIO, headers=HEADERS).status_code == 422
 
 
