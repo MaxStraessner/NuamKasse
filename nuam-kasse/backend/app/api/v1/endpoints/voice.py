@@ -66,10 +66,7 @@ async def voice_draft(
     try:
         return await asyncio.wait_for(voice.recognize(bytes(audio), choices, key), timeout=30)
     except voice.UnclearSpeech:
-        raise HTTPException(
-            422, "Bitte eine eindeutige Kategorie und einen Betrag in Baht nennen. "
-            "· กรุณาพูดชื่อหมวดหมู่และจำนวนเงินบาทเพียงรายการเดียว",
-        ) from None
+        raise HTTPException(422, "Nicht verstanden. · ฟังไม่ชัด") from None
     except (voice.ProviderUnavailable, TimeoutError):
         raise HTTPException(
             503, "Spracherkennung gerade nicht verfügbar. · ระบบเสียงไม่พร้อมใช้งานในขณะนี้",
